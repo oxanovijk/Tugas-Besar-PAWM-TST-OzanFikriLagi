@@ -88,6 +88,15 @@ class ApiTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/api/cultural-stories/{story_id}", response.json()["paths"])
 
+    def test_public_swagger_loads_its_contract_under_the_api_prefix(self):
+        docs = self.client.get("/api/docs")
+        contract = self.client.get("/api/openapi.json")
+
+        self.assertEqual(docs.status_code, 200)
+        self.assertIn("url: '/api/openapi.json'", docs.text)
+        self.assertEqual(contract.status_code, 200)
+        self.assertEqual(contract.json(), self.client.get("/openapi.json").json())
+
     def test_seed_can_be_run_again_without_duplicates(self):
         seed_demo(self.database)
         response = self.client.get("/api/destinations")

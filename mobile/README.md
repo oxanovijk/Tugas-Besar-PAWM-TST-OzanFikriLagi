@@ -19,7 +19,7 @@ npm ci
 npm run android
 ```
 
-Emulator Android Studio mengakses gateway laptop lewat `http://10.0.2.2:8080`. Jika port berubah atau aplikasi dijalankan di HP fisik, buat `mobile/.env` dari `.env.example` dan set `EXPO_PUBLIC_API_URL` ke origin yang bisa dijangkau perangkat. Pakai hostname HTTPS K01 dari API Registry setelah tunnel aktif. Mulai ulang Expo setelah mengubah variabel ini.
+Emulator Android Studio mengakses gateway laptop lewat `http://10.0.2.2:8080`. Untuk menguji deployment kelompok di HP fisik, buat `mobile/.env` dari `.env.example` dan isi `EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun`. Mulai ulang Expo setelah mengubah variabel ini.
 
 ## Coba alur utama
 

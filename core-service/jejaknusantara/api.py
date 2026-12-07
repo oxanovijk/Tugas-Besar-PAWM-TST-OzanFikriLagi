@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -60,6 +61,18 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         redoc_url=None,
         redirect_slashes=False,
     )
+
+    @app.get("/api/openapi.json", include_in_schema=False)
+    async def public_openapi():
+        return JSONResponse(app.openapi())
+
+    @app.get("/api/docs", include_in_schema=False)
+    async def public_docs(request: Request):
+        root_path = request.scope.get("root_path", "").rstrip("/")
+        return get_swagger_ui_html(
+            openapi_url=f"{root_path}/api/openapi.json",
+            title=f"{app.title} - Swagger UI",
+        )
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(request: Request, error: RequestValidationError):
