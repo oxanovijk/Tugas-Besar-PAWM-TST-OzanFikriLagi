@@ -6,6 +6,7 @@ import { catalog } from '../../src/catalog';
 import { DetailIntro, DetailSection } from '../../src/detailUi';
 import { BackButton, Icon, LoadError, Loading, Page, StoryRow, textStyle } from '../../src/ui';
 import { useResource } from '../../src/useResource';
+import { VisitContextSection } from '../../src/VisitContextSection';
 
 export default function DestinationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,6 +35,7 @@ export default function DestinationScreen() {
               </Text>
             </View>
           </DetailSection>
+          <VisitContextSection key={state.data.id} destinationId={state.data.id} />
           <DetailSection title="Cerita budaya">
             {state.data.stories.length ? state.data.stories.map((item) => (
               <StoryRow key={item.id} item={item} onPress={() => router.push({

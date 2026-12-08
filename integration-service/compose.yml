@@ -1,0 +1,13 @@
+name: jejak-integration
+
+services:
+  visit-context:
+    build: .
+    ports:
+      - "${JEJAK_INTEGRATION_BIND:-127.0.0.1}:${JEJAK_INTEGRATION_PORT:-18085}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped

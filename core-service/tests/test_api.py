@@ -97,6 +97,29 @@ class ApiTest(TestCase):
         self.assertEqual(contract.status_code, 200)
         self.assertEqual(contract.json(), self.client.get("/openapi.json").json())
 
+    def test_expo_web_origins_can_read_catalog_and_preflight_bearer_requests(self):
+        for origin in ("http://localhost:8081", "http://127.0.0.1:8083", "http://192.168.1.40:8081"):
+            with self.subTest(origin=origin):
+                catalog = self.client.get("/api/destinations", headers={"Origin": origin})
+                self.assertEqual(catalog.status_code, 200)
+                self.assertEqual(catalog.headers.get("Access-Control-Allow-Origin"), origin)
+                self.assertNotIn("Access-Control-Allow-Credentials", catalog.headers)
+
+                preflight = self.client.options(
+                    "/api/auth/me",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "GET",
+                        "Access-Control-Request-Headers": "authorization, content-type",
+                    },
+                )
+                self.assertEqual(preflight.status_code, 200)
+                self.assertEqual(preflight.headers.get("Access-Control-Allow-Origin"), origin)
+                self.assertIn("authorization", preflight.headers["Access-Control-Allow-Headers"].lower())
+
+        response = self.client.get("/api/destinations", headers={"Origin": "https://localhost.example.test"})
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
     def test_seed_can_be_run_again_without_duplicates(self):
         seed_demo(self.database)
         response = self.client.get("/api/destinations")

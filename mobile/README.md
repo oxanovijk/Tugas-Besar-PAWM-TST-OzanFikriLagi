@@ -2,9 +2,22 @@
 
 Aplikasi Expo SDK 58 untuk menjelajahi destinasi dan cerita budaya. Tab Jelajah dan Akun membuka layar katalog dan login. Detail destinasi dan detail cerita ada di stack navigasi.
 
+## Jalankan di browser
+
+Dari direktori `mobile/`, gunakan Node.js 22.13+.
+
+```shell
+npm ci
+npm run web
+```
+
+Expo Web dan Android menggunakan `https://ozanfikrilagi.stei.fun` secara bawaan. Jika `mobile/.env` memuat alamat lama, hapus penggantian URL atau samakan dengan `.env.example`, lalu mulai ulang Expo.
+
+Untuk mencoba **Rencana Kunjungan**, jalankan layanan integrasi sesuai [README layanan integrasi](../integration-service/README.txt), lalu buka **Lembah Ranu**. Expo Web lokal memakai port 18085. Untuk perangkat fisik atau build rilis, isi `EXPO_PUBLIC_INTEGRATION_URL` dengan origin HTTPS layanan integrasi yang bisa dijangkau perangkat.
+
 ## Jalankan di emulator Android
 
-Dari akar repo, jalankan API, isi katalog demo, dan buat akun uji.
+Untuk mencoba API lokal, jalankan stack dari akar repo, isi katalog demo, dan buat akun uji.
 
 ```shell
 docker compose up -d --build --wait
@@ -19,7 +32,7 @@ npm ci
 npm run android
 ```
 
-Emulator Android Studio mengakses gateway laptop lewat `http://10.0.2.2:8080`. Untuk menguji deployment kelompok di HP fisik, buat `mobile/.env` dari `.env.example` dan isi `EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun`. Mulai ulang Expo setelah mengubah variabel ini.
+Untuk memakai gateway lokal pada emulator, isi `EXPO_PUBLIC_API_URL=http://10.0.2.2:8080` di `mobile/.env`, lalu mulai ulang Expo.
 
 ## Coba alur utama
 
@@ -30,7 +43,7 @@ Emulator Android Studio mengakses gateway laptop lewat `http://10.0.2.2:8080`. U
 
 ## Sesi akun
 
-Aplikasi mengirim login ke `POST /api/auth/login`, memeriksa token lewat `GET /api/auth/me`, dan mengakhiri sesi lewat `POST /api/auth/logout`. Token dan waktu kedaluwarsa disimpan dengan Expo SecureStore. Token terkait alamat backend saat login. Build Android menggunakan HTTPS untuk autentikasi. HTTP hanya diizinkan untuk alamat emulator atau loopback pada mode pengembangan.
+Aplikasi mengirim login ke `POST /api/auth/login`, memeriksa token lewat `GET /api/auth/me`, dan mengakhiri sesi lewat `POST /api/auth/logout`. Android menyimpan sesi dengan Expo SecureStore. Expo Web menyimpan sesi selama tab browser terbuka. Token terkait alamat backend saat login. Build Android menggunakan HTTPS untuk autentikasi. HTTP hanya diizinkan untuk alamat emulator atau loopback pada mode pengembangan.
 
 ## Tes lokal
 

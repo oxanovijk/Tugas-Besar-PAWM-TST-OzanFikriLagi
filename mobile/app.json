@@ -5,7 +5,8 @@
     "scheme": "jejaknusantara",
     "version": "0.1.0",
     "platforms": [
-      "android"
+      "android",
+      "web"
     ],
     "orientation": "portrait",
     "userInterfaceStyle": "light",

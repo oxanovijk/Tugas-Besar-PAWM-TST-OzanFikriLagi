@@ -97,11 +97,10 @@ Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta c
 - Cek data tetap terbaca setelah restart kontainer. Catat hasil uji dan URL HTTPS yang sudah aktif sebelum mengumpulkan PDF dan URL repo.
 - Panduan menjalankan aplikasi Android dan menguji login ada di [mobile/README.md](mobile/README.md).
 
-## Persiapan API mitra
+## Integrasi API mitra
 
-Pemeriksaan pada 7 Desember 2026.
+**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dari layanan integrasi terpisah. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan. Layanan integrasi dijalankan terpisah dari stack STB. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
 
 | Mitra | Kontrak dan akses yang tersedia |
 | --- | --- |
-| [Jinpachi / SetaraSehat](https://jinpachi.stei.fun/api/docs) | `GET /api/facilities` bersifat publik dan sudah merespons. `GET /api/facilities/{facility_id}/readiness` menyediakan status dan skor kesiapan melalui `X-API-Key`. Akses kesiapan dan batas pemanggilan perlu dikonfirmasi ke tim SetaraSehat. |
-| [Lululala](https://lululala.stei.fun/api/docs) | Dokumentasi mengembalikan HTTP 530 dengan Cloudflare error 1033. Kontrak endpoint dan akses perlu dikonfirmasi setelah tunnel aktif. |
+| [Lululala / LintasSiaga](https://lululala.stei.fun/api/docs) | `GET /api/hazards?bbox=...` untuk titik rawan Kota Bandung. Endpoint ini dapat dipanggil tanpa key. Penilaian risiko rute memerlukan `X-API-Key`. |
