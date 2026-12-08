@@ -13,7 +13,7 @@ npm run web
 
 Expo Web dan Android menggunakan `https://ozanfikrilagi.stei.fun` secara bawaan. Jika `mobile/.env` memuat alamat lama, hapus penggantian URL atau samakan dengan `.env.example`, lalu mulai ulang Expo.
 
-Untuk mencoba **Rencana Kunjungan**, jalankan layanan integrasi sesuai [README layanan integrasi](../integration-service/README.txt), lalu buka **Lembah Ranu**. Expo Web lokal memakai port 18085. Untuk perangkat fisik atau build rilis, isi `EXPO_PUBLIC_INTEGRATION_URL` dengan origin HTTPS layanan integrasi yang bisa dijangkau perangkat.
+Untuk mencoba **Rencana Kunjungan**, jalankan layanan integrasi sesuai [README layanan integrasi](../integration-service/README.txt), lalu buka **Lembah Ranu** untuk melihat kartu **Kondisi jalan sekitar** dan **Fasilitas kesehatan**. Expo Web lokal memakai port 18085. Untuk perangkat fisik atau build rilis, isi `EXPO_PUBLIC_INTEGRATION_URL` dengan origin HTTPS layanan integrasi yang bisa dijangkau perangkat.
 
 ## Jalankan di emulator Android
 
@@ -52,4 +52,4 @@ npm run typecheck
 npm test
 ```
 
-Data demo fiktif disediakan oleh backend. Foto ilustrasi lanskap Jawa dibuat dengan ImageGen dan dipakai sebagai pembuka katalog. Integrasi mitra dan APK release dijadwalkan setelah API publik serta kontrak mitra tersedia.
+Data demo fiktif disediakan oleh backend. Foto ilustrasi lanskap Jawa dibuat dengan ImageGen dan dipakai sebagai pembuka katalog.

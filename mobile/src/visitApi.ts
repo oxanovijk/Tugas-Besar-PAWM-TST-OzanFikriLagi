@@ -7,7 +7,7 @@ export const visitApiOrigin = normalizeApiOrigin(
   process.env.EXPO_PUBLIC_INTEGRATION_URL || (__DEV__ ? localOrigin : ''),
 );
 
-export type VisitSection = 'hazards';
+export type VisitSection = 'hazards' | 'facilities';
 
 export type VisitFeed<T> = {
   status: 'ready' | 'empty' | 'stale' | 'unavailable';
@@ -23,10 +23,22 @@ export type Hazard = {
   last_report_at?: string;
 };
 
+type Facility = {
+  id: string;
+  name: string;
+  facility_type: string;
+  district: string;
+  services: string[];
+  operating_hours: string;
+  readiness_status: string;
+  distance_m: number;
+};
+
 export type VisitContext = {
   scope: string;
   demo: boolean;
-  hazards: VisitFeed<Hazard>;
+  hazards?: VisitFeed<Hazard>;
+  facilities?: VisitFeed<Facility>;
 };
 
 export async function getVisitContext(id: string, signal: AbortSignal, section?: VisitSection): Promise<VisitContext> {
@@ -37,8 +49,10 @@ export async function getVisitContext(id: string, signal: AbortSignal, section?:
   if (!response.ok) throw new ApiError(response.status);
 
   const data = await response.json() as VisitContext | null;
+  const feed = data?.[section ?? 'hazards'];
   if (!data || typeof data.scope !== 'string' || typeof data.demo !== 'boolean'
-    || !Array.isArray(data.hazards?.items)) {
+    || !Array.isArray(feed?.items)
+    || (!section && data.facilities !== undefined && !Array.isArray(data.facilities?.items))) {
     throw new Error('Format konteks kunjungan tidak sesuai.');
   }
   return data;

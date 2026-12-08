@@ -98,6 +98,28 @@ export function VisitContextSection({ destinationId }: { destinationId: string }
                 )}
               />
             )}
+            {state.data.facilities && (
+              <PartnerCard
+                id={destinationId}
+                section="facilities"
+                title="Fasilitas kesehatan"
+                source="SetaraSehat"
+                initial={state.data.facilities}
+                select={(context) => context.facilities}
+                empty="Belum ada fasilitas kesehatan terdaftar di area ini."
+                render={(facility) => (
+                  <View key={facility.id} style={styles.row}>
+                    <Text style={textStyle.body}>{facility.name}</Text>
+                    <Text style={textStyle.supporting}>
+                      {facility.facility_type.toUpperCase()} · {facility.district} · {facility.distance_m} m garis lurus
+                    </Text>
+                    <Text style={textStyle.supporting}>Jam menurut mitra · {facility.operating_hours}</Text>
+                    <Text style={textStyle.supporting}>Kesiapan menurut mitra · {facility.readiness_status}</Text>
+                    <Text style={textStyle.supporting}>Layanan · {facility.services.join(', ')}</Text>
+                  </View>
+                )}
+              />
+            )}
           </>
         )}
     </DetailSection>

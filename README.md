@@ -99,8 +99,9 @@ Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta c
 
 ## Integrasi API mitra
 
-**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dari layanan integrasi terpisah. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan. Layanan integrasi dijalankan terpisah dari stack STB. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
+**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dan fasilitas kesehatan dari layanan integrasi terpisah. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan. Layanan integrasi dijalankan terpisah dari stack STB. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
 
 | Mitra | Kontrak dan akses yang tersedia |
 | --- | --- |
 | [Lululala / LintasSiaga](https://lululala.stei.fun/api/docs) | `GET /api/hazards?bbox=...` untuk titik rawan Kota Bandung. Endpoint ini dapat dipanggil tanpa key. Penilaian risiko rute memerlukan `X-API-Key`. |
+| [Jinpachi / SetaraSehat](https://jinpachi.stei.fun/api/docs) | `GET /api/facilities?bbox=...` untuk lokasi, layanan, jam operasional, dan status kesiapan yang disediakan mitra. Daftar publik tersedia tanpa key. Endpoint rincian kesiapan memerlukan `X-API-Key`. |
