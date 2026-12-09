@@ -1,9 +1,14 @@
+import os
 import sqlite3
+from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
+from time import time
 from unittest import TestCase
+from unittest.mock import patch
 
+import jwt
 from fastapi.testclient import TestClient
 
 from jejaknusantara.api import create_app
@@ -17,7 +22,9 @@ class AuthTest(TestCase):
         self.database = Path(directory) / "test.sqlite3"
         self.email = "demo@example.test"
         self.password = token_urlsafe(24)
-        create_account(self.database, self.email, self.password)
+        self.account = create_account(self.database, self.email, self.password)
+        self.signing_key = token_urlsafe(32)
+        self.enterContext(patch.dict(os.environ, {"JEJAK_JWT_SECRET": self.signing_key}))
         self.client = self.enterContext(TestClient(create_app(self.database)))
 
     def login(self, email=None, password=None):
@@ -40,6 +47,14 @@ class AuthTest(TestCase):
         self.assertEqual(payload["expires_in"], 3600)
         self.assertEqual(set(payload["user"]), {"id", "email"})
         self.assertEqual(payload["user"]["email"], self.email)
+        token = payload["access_token"]
+        claims = jwt.decode(token, self.signing_key, algorithms=["HS256"], issuer="jejaknusantara")
+        self.assertEqual(claims["sub"], self.account.id)
+        self.assertEqual(claims["exp"] - claims["iat"], payload["expires_in"])
+        self.assertTrue(claims["jti"])
+
+        contract = self.client.get("/api/openapi.json").json()
+        self.assertEqual(contract["components"]["securitySchemes"]["HTTPBearer"]["bearerFormat"], "JWT")
 
         profile = self.client.get("/api/auth/me", headers=headers)
         self.assertEqual(profile.status_code, 200)
@@ -82,6 +97,55 @@ class AuthTest(TestCase):
 
         response = self.client.get("/api/auth/me", headers=headers)
         self.assertEqual(response.status_code, 401)
+
+    def test_signature_is_required_even_for_a_token_recorded_as_an_active_session(self):
+        headers = self.authorization(self.login())
+        with patch.dict(os.environ, {"JEJAK_JWT_SECRET": token_urlsafe(32)}):
+            with TestClient(create_app(self.database)) as client:
+                self.assertEqual(client.get("/api/auth/me", headers=headers).status_code, 401)
+                self.assertEqual(client.post("/api/auth/logout", headers=headers).status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 200)
+
+    def test_jwt_expiry_is_enforced_even_if_the_session_record_is_still_active(self):
+        with patch("jejaknusantara.auth.time", return_value=int(time()) - 3660):
+            headers = self.authorization(self.login())
+        with connect(self.database) as database:
+            database.execute("UPDATE auth_sessions SET expires_at = ?", (int(time()) + 60,))
+
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/logout", headers=headers).status_code, 401)
+
+    def test_generated_signing_key_survives_restarting_the_app(self):
+        with patch.dict(os.environ, {"JEJAK_JWT_SECRET": ""}):
+            with TestClient(create_app(self.database)) as client:
+                headers = self.authorization(client.post("/api/auth/login", json={
+                    "email": self.email, "password": self.password,
+                }))
+                self.assertEqual(len(headers["Authorization"].split(".")), 3)
+
+            with TestClient(create_app(self.database)) as client:
+                response = client.get("/api/auth/me", headers=headers)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["id"], self.account.id)
+
+    def test_configured_signing_key_must_be_at_least_32_bytes(self):
+        with patch.dict(os.environ, {"JEJAK_JWT_SECRET": "short"}):
+            with self.assertRaisesRegex(ValueError, "JEJAK_JWT_SECRET"):
+                with TestClient(create_app(self.database)):
+                    pass
+
+    def test_existing_opaque_sessions_can_be_used_and_revoked(self):
+        token = token_urlsafe(32)
+        with connect(self.database) as database:
+            database.execute(
+                "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+                (sha256(token.encode()).hexdigest(), self.account.id, int(time()) + 60),
+            )
+
+        headers = {"Authorization": "Bearer " + token}
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 200)
+        self.assertEqual(self.client.post("/api/auth/logout", headers=headers).status_code, 204)
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
 
     def test_password_and_raw_session_token_are_not_stored(self):
         response = self.login()

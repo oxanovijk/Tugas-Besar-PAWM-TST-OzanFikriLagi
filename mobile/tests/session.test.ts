@@ -39,6 +39,14 @@ describe('Expo account session', () => {
     expect(api.getAccount).toHaveBeenCalledWith(saved.token);
   });
 
+  it('restores a stored JWT by checking it with the backend', async () => {
+    const session = { ...saved, token: 'header.payload.signature' };
+    storage.read.mockResolvedValue(JSON.stringify(session));
+
+    await expect(service.restore()).resolves.toEqual({ status: 'signedIn', user, session });
+    expect(api.getAccount).toHaveBeenCalledWith(session.token);
+  });
+
   it('clears expired or differently scoped tokens without sending them to the backend', async () => {
     for (const invalid of [
       { ...saved, expiresAt: now },

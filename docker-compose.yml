@@ -1,6 +1,8 @@
 services:
   core-service:
     build: ./core-service
+    environment:
+      JEJAK_JWT_SECRET: "${JEJAK_JWT_SECRET:-}"
     volumes:
       - catalog-data:/var/lib/jejaknusantara
     healthcheck:

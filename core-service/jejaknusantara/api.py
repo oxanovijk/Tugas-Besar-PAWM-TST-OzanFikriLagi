@@ -11,8 +11,9 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from .auth import NO_STORE, Account, account_dependency, create_auth_router
+from .auth import NO_STORE, Account, account_dependency, create_auth_router, load_signing_key
 from .database import connect, default_database_path, initialize
+from .partner_keys import API_KEY_HEADER, partner_key_dependency
 
 
 class DestinationSummary(BaseModel):
@@ -50,8 +51,9 @@ def create_app(database_path: Path | None = None) -> FastAPI:
     path = database_path if database_path is not None else default_database_path()
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI):
+    async def lifespan(app: FastAPI):
         initialize(path)
+        app.state.signing_key = load_signing_key(path)
         yield
 
     app = FastAPI(
@@ -70,7 +72,7 @@ def create_app(database_path: Path | None = None) -> FastAPI:
             r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})(?::\d{1,5})?"
         ),
         allow_methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", API_KEY_HEADER],
         expose_headers=["Retry-After"],
     )
 
@@ -97,6 +99,7 @@ def create_app(database_path: Path | None = None) -> FastAPI:
 
     app.include_router(create_auth_router(path))
     current_account = account_dependency(path)
+    require_partner_key = partner_key_dependency(path)
     invalid_session = {401: {"description": "Sesi tidak valid atau sudah berakhir"}}
 
     @app.get(
@@ -172,6 +175,14 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/api/destinations", response_model=list[DestinationSummary])
+    @app.get(
+        "/api/partners/destinations",
+        response_model=list[DestinationSummary],
+        dependencies=[Depends(require_partner_key)],
+        tags=["Mitra"],
+        summary="Lihat katalog destinasi dengan API key mitra",
+        responses={401: {"description": "API key mitra tidak valid"}},
+    )
     def list_destinations(
         q: Annotated[str, Query(max_length=100, description="Kata kunci destinasi atau judul cerita")] = "",
         region: Annotated[str, Query(max_length=100, description="Nama wilayah")] = "",

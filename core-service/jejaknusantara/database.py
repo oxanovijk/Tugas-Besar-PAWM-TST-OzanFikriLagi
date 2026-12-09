@@ -59,6 +59,11 @@ def initialize(path: Path) -> None:
                 password_hash TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS auth_signing_key (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                secret TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS auth_sessions (
                 token_hash TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
@@ -76,6 +81,11 @@ def initialize(path: Path) -> None:
 
             CREATE INDEX IF NOT EXISTS auth_attempts_by_reset
                 ON auth_attempts (reset_at);
+
+            CREATE TABLE IF NOT EXISTS partner_api_keys (
+                group_id TEXT PRIMARY KEY,
+                key_hash TEXT NOT NULL UNIQUE
+            );
 
             CREATE TABLE IF NOT EXISTS user_favorites (
                 user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,

@@ -1,4 +1,4 @@
-import { ApiError, normalizeApiOrigin, type Account, type createApiService } from './ApiService';
+import { ApiError, isBearerToken, normalizeApiOrigin, type Account, type createApiService } from './ApiService';
 
 type AuthApi = Pick<ReturnType<typeof createApiService>, 'login' | 'getAccount' | 'logout'>;
 
@@ -33,7 +33,7 @@ function readSession(raw: string): Session | null {
     if (!value || typeof value !== 'object') return null;
     const session = value as Partial<Session>;
     const { token, expiresAt, origin } = session;
-    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]+$/.test(token)
+    if (!isBearerToken(token)
       || typeof origin !== 'string' || typeof expiresAt !== 'number'
       || !Number.isFinite(expiresAt)) return null;
     return { token, expiresAt, origin };

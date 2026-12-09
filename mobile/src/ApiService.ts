@@ -71,9 +71,13 @@ function isAccount(value: unknown): value is Account {
   return hasText(value, ['id', 'email']);
 }
 
+export function isBearerToken(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$/.test(value);
+}
+
 function isLoginResult(value: unknown): value is LoginResult {
   return hasText(value, ['access_token', 'token_type'])
-    && typeof value.access_token === 'string' && /^[A-Za-z0-9_-]+$/.test(value.access_token)
+    && isBearerToken(value.access_token)
     && value.token_type === 'bearer'
     && typeof value.expires_in === 'number' && Number.isSafeInteger(value.expires_in)
     && value.expires_in > 0

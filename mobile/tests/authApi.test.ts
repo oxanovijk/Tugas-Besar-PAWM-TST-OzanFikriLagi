@@ -27,6 +27,16 @@ describe('account API', () => {
     );
   });
 
+  it('accepts a signed token with three JWT segments', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIn0.signature';
+    request.mockResolvedValue({ ok: true, json: async () => ({
+      access_token: jwt, token_type: 'bearer', expires_in: 3600, user: account,
+    }) } as Response);
+
+    await expect(api.login(account.email, 'synthetic pass'))
+      .resolves.toMatchObject({ access_token: jwt });
+  });
+
   it('sends the bearer token to profile and treats logout as an empty response', async () => {
     const json = jest.fn().mockResolvedValue(account);
     request.mockResolvedValueOnce({ ok: true, json } as unknown as Response);
