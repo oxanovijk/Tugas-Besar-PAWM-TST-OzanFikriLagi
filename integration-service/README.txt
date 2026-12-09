@@ -2,20 +2,53 @@ JejakNusantara · Layanan Rencana Kunjungan
 
 Menjalankan layanan
 
-Jalankan Compose pada laptop atau VM di luar STB, dari akar repositori.
+Jalankan Compose dari akar repositori pada laptop atau host integrasi di
+luar STB. Untuk uji langsung di laptop:
 
     docker compose -f integration-service/compose.yml up -d --build --wait
     curl -fsS http://127.0.0.1:18085/api/health
     curl -fsS http://127.0.0.1:18085/api/visit-context/lembah-ranu
 
-Jalankan Expo dari mobile/ menggunakan npm run android, atau npm run web
-jika checkout sudah mendukung Expo Web. Untuk katalog STB, pastikan
-EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun. Buka Jelajah, pilih
-Lembah Ranu, lalu lihat Kondisi jalan sekitar dan Fasilitas kesehatan
-di Rencana Kunjungan.
-Untuk perangkat fisik atau build rilis, tetapkan
-EXPO_PUBLIC_INTEGRATION_URL ke alamat HTTPS layanan integrasi yang dapat
-dijangkau perangkat. Compose mengikat port 18085 ke loopback secara bawaan.
+Demo lewat hostname Cloudflare
+
+1. Pilih host fisik yang bisa dijangkau dari STB. Isi JEJAK_INTEGRATION_BIND
+   dengan IP LAN host integrasi dan jalankan Compose seperti di atas.
+   Pertahankan port 18085 atau isi JEJAK_INTEGRATION_PORT jika portnya berbeda.
+   Batasi akses port ke STB melalui firewall host. Contoh pengaturan bind:
+
+       Linux:   JEJAK_INTEGRATION_BIND=192.168.1.50 docker compose -f integration-service/compose.yml up -d --build --wait
+       Windows: $env:JEJAK_INTEGRATION_BIND = '192.168.1.50'
+                docker compose -f integration-service/compose.yml up -d --build --wait
+
+2. Dari STB, cek http://IP-LAN-HOST:18085/api/health. Isi .env repo pada STB
+   dengan JEJAK_INTEGRATION_UPSTREAM=IP-LAN-HOST:18085 memakai alamat asli
+   tanpa skema atau path. Jalankan dari akar repo di STB:
+
+       docker compose run --rm --no-deps gateway nginx -t
+       docker compose --profile tunnel up -d --force-recreate gateway
+       docker compose --profile tunnel up -d tunnel
+
+   Hostname Cloudflare tetap menunjuk ke gateway yang sama. Jika alamat
+   integrasi belum diisi, rute Rencana Kunjungan merespons 503. Katalog
+   dan login tetap dilayani oleh core.
+
+3. Dari jaringan luar, cek respons core dan kedua bagian integrasi:
+
+       curl -fsS https://ozanfikrilagi.stei.fun/api/destinations
+       curl -fsS https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu
+       curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=facilities'
+       curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=hazards'
+
+   Respons tanpa section harus memuat hazards dan facilities. Respons
+   dengan section hanya memuat data mitra yang diminta. Pastikan status
+   kedua mitra ready atau empty pada uji koneksi. Status stale memakai
+   cache, sedangkan unavailable menandakan data mitra belum tersedia
+   meskipun gateway mengembalikan HTTP 200.
+
+4. Pakai EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun pada Expo dan
+   build APK. Build rilis memakai alamat itu untuk kedua layanan.
+   Di HP, buka Lembah Ranu dan cek kedua kartu. Selama demo, STB dan host
+   integrasi perlu aktif. VM backup bisa dimatikan.
 
 Kontrak
 

@@ -1,10 +1,8 @@
-import { Platform } from 'react-native';
-
 import { ApiError, normalizeApiOrigin } from './ApiService';
+import { apiOrigin } from './catalog';
 
-const localOrigin = Platform.OS === 'android' ? 'http://10.0.2.2:18085' : 'http://127.0.0.1:18085';
 export const visitApiOrigin = normalizeApiOrigin(
-  process.env.EXPO_PUBLIC_INTEGRATION_URL || (__DEV__ ? localOrigin : ''),
+  (__DEV__ && process.env.EXPO_PUBLIC_INTEGRATION_URL) || apiOrigin,
 );
 
 export type VisitSection = 'hazards' | 'facilities';

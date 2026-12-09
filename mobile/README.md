@@ -13,7 +13,9 @@ npm run web
 
 Expo Web dan Android menggunakan `https://ozanfikrilagi.stei.fun` secara bawaan. Jika `mobile/.env` memuat alamat lama, hapus penggantian URL atau samakan dengan `.env.example`, lalu mulai ulang Expo.
 
-Untuk mencoba **Rencana Kunjungan**, jalankan layanan integrasi sesuai [README layanan integrasi](../integration-service/README.txt), lalu buka **Lembah Ranu** untuk melihat kartu **Kondisi jalan sekitar** dan **Fasilitas kesehatan**. Expo Web lokal memakai port 18085. Untuk perangkat fisik atau build rilis, isi `EXPO_PUBLIC_INTEGRATION_URL` dengan origin HTTPS layanan integrasi yang bisa dijangkau perangkat.
+Untuk mencoba **Rencana Kunjungan**, buka **Lembah Ranu** untuk melihat kartu **Kondisi jalan sekitar** dan **Fasilitas kesehatan**. Katalog, login, dan Rencana Kunjungan memakai `EXPO_PUBLIC_API_URL` melalui gateway yang sama. Siapkan rute gateway sesuai [panduan layanan integrasi](../integration-service/README.txt).
+
+Saat pengembangan, layanan integrasi juga bisa diuji langsung. Jalankan Compose integrasi di laptop dan isi `EXPO_PUBLIC_INTEGRATION_URL` di `mobile/.env` dengan `http://127.0.0.1:18085` untuk Expo Web lokal atau `http://10.0.2.2:18085` untuk emulator Android Studio. Mulai ulang Expo setelah mengubah konfigurasi. Build rilis selalu memakai alamat gateway dari `EXPO_PUBLIC_API_URL`.
 
 ## Jalankan di emulator Android
 

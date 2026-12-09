@@ -6,6 +6,27 @@ describe('visit context API', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it.each([
+    { development: false, override: undefined, expected: 'https://gateway.example.test' },
+    { development: false, override: 'https://old-vm.example.test', expected: 'https://gateway.example.test' },
+    { development: true, override: undefined, expected: 'https://gateway.example.test' },
+    { development: true, override: 'http://10.0.2.2:18085', expected: 'http://10.0.2.2:18085' },
+  ])('uses $expected with __DEV__=$development and integration override=$override', ({
+    development, override, expected,
+  }) => {
+    const expoGlobals = globalThis as typeof globalThis & { __DEV__: boolean };
+    jest.replaceProperty(expoGlobals, '__DEV__', development);
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      EXPO_PUBLIC_API_URL: 'https://gateway.example.test/api/',
+      EXPO_PUBLIC_INTEGRATION_URL: override,
+    });
+    jest.isolateModules(() => {
+      const { visitApiOrigin } = jest.requireActual<typeof import('../src/visitApi')>('../src/visitApi');
+      expect(visitApiOrigin).toBe(expected);
+    });
+  });
+
   it('accepts a facilities retry response without a road feed', async () => {
     const result = { ...context, facilities: { status: 'empty', items: [] } };
     const request = jest.spyOn(globalThis, 'fetch').mockResolvedValue({

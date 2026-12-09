@@ -99,7 +99,9 @@ Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta c
 
 ## Integrasi API mitra
 
-**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dan fasilitas kesehatan dari layanan integrasi terpisah. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan. Layanan integrasi dijalankan terpisah dari stack STB. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
+**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dan fasilitas kesehatan dari layanan integrasi di laptop atau host terpisah. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan.
+
+APK memakai hostname HTTPS JejakNusantara untuk katalog, login, dan Rencana Kunjungan. Nginx di STB meneruskan `/api/visit-context/` ke host integrasi yang diatur melalui `JEJAK_INTEGRATION_UPSTREAM`. Host integrasi harus bisa dijangkau dari STB. Siapkan host dan uji kedua API lewat hostname publik sebelum demo. VM pemulihan menyimpan backup SQLite dan tidak dipakai oleh rute aplikasi. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
 
 | Mitra | Kontrak dan akses yang tersedia |
 | --- | --- |
