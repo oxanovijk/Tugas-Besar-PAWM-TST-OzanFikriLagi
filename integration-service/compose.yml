@@ -10,4 +10,11 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+    mem_limit: 128m
+    cpus: 0.5
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"

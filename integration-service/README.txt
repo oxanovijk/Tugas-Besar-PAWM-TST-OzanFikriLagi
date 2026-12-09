@@ -9,21 +9,35 @@ loopback secara bawaan.
     curl -fsS http://127.0.0.1:18085/api/health
     curl -fsS http://127.0.0.1:18085/api/visit-context/lembah-ranu
 
-Produksi di STB lewat Cloudflare
+Demo lewat hostname Cloudflare
 
-Ikuti bagian "Deploy produksi di STB" pada README.md di akar repo. Gunakan
-docker-compose.yml bersama docker-compose.stb.yml. Nginx menjangkau layanan
-melalui visit-context:8080 pada jaringan Docker internal. Layanan ini tidak
-menerbitkan port ke host. VM backup dan laptop bisa dimatikan.
+1. Jalankan layanan di laptop atau host fisik terpisah yang bisa dijangkau
+   dari STB. Isi JEJAK_INTEGRATION_BIND dengan IP LAN host integrasi sebelum
+   menjalankan Compose. Batasi akses port 18085 ke STB melalui firewall.
 
-Pakai EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun pada Expo dan build
-APK. Di HP, buka Lembah Ranu dan cek kedua kartu. Respons HTTP 200 dengan
-status stale atau unavailable berarti laporan terbaru mitra belum tersedia.
+       Linux:   JEJAK_INTEGRATION_BIND=192.168.1.50 docker compose -f integration-service/compose.yml up -d --build --wait
+       Windows: $env:JEJAK_INTEGRATION_BIND = '192.168.1.50'
+                docker compose -f integration-service/compose.yml up -d --build --wait
 
-Untuk menguji integrasi pada host terpisah, jalankan Compose integrasi dengan
-JEJAK_INTEGRATION_BIND berisi IP LAN host tersebut. Batasi akses port 18085
-ke STB melalui firewall. Stack gateway dasar dapat meneruskan permintaan
-ke host itu melalui JEJAK_INTEGRATION_UPSTREAM=IP-LAN-HOST:18085.
+2. Dari STB, uji http://IP-LAN-HOST:18085/api/health. Isi .env di STB dengan
+   JEJAK_INTEGRATION_UPSTREAM=IP-LAN-HOST:18085 memakai IP yang sebenarnya.
+   Terapkan gateway sesuai bagian "Deploy produksi di STB" pada README.md.
+   Hostname Cloudflare dan rute core tetap melalui Nginx yang sama.
+
+3. Uji Rencana Kunjungan dari jaringan luar:
+
+       curl -fsS https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu
+       curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=hazards'
+       curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=facilities'
+
+   Respons gabungan memuat hazards dan facilities. Setiap retry hanya
+   memuat bagian yang dipilih. Cek status ready atau empty pada kedua mitra.
+   Respons HTTP 200 dengan status stale atau unavailable berarti data terbaru
+   mitra belum tersedia.
+
+4. Gunakan EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun untuk APK.
+   Dari HP buka Lembah Ranu dan cek kedua kartu. Selama demo, STB dan host
+   integrasi perlu aktif. VM backup bisa dimatikan.
 
 Kontrak
 
@@ -42,12 +56,14 @@ Lululala / LintasSiaga
 Jinpachi / SetaraSehat
     https://jinpachi.stei.fun/api/facilities
     Dokumentasi https://jinpachi.stei.fun/api/docs
+    Kontak teknis Kelompok Jinpachi K01 melalui API Registry.
     Daftar fasilitas publik mencakup nama, koordinat, layanan, jam
     operasional, dan status kesiapan dari mitra.
 
 Kedua panggilan memakai bbox 107.55,-6.97,107.70,-6.85, dengan urutan
 min_lon,min_lat,max_lon,max_lat. Dokumentasi LintasSiaga menyebut kuota
 10 permintaan per detik per IP dengan burst 20 untuk endpoint publiknya.
+Kuota Jinpachi masih perlu dikonfirmasi ke kelompok penyedia.
 
 Per bagian, status ready memuat data, empty berarti respons berhasil dengan
 daftar kosong, stale berarti data tersimpan, dan unavailable berarti
@@ -65,10 +81,6 @@ Uji
     python -m pip install -r requirements.txt
     python -m unittest discover -s tests -v
 
-Untuk memeriksa panggilan dan status kedua mitra di STB:
-
-    docker compose -f docker-compose.yml -f docker-compose.stb.yml logs visit-context
-
-Untuk log saat pengembangan lokal:
+Untuk log kedua mitra, jalankan di host integrasi:
 
     docker compose -f integration-service/compose.yml logs visit-context

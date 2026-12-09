@@ -4,7 +4,7 @@ Tugas 2 TST × PWAM · Microservice katalog destinasi wisata lokal dan cerita bu
 
 ## Arsitektur
 
-Permintaan publik masuk lewat Cloudflare Tunnel ke gateway Nginx di STB. Katalog, cerita, login, dan favorit dilayani oleh `core-service`. Nginx meneruskan `/api/visit-context/` ke `visit-context:8080` pada jaringan Docker internal STB. SQLite menyimpan data aplikasi dalam volume Docker `catalog-data`.
+Permintaan publik masuk lewat Cloudflare Tunnel ke gateway Nginx di STB. Katalog, cerita, login, dan favorit dilayani oleh `core-service`. SQLite menyimpan data core dalam volume Docker `catalog-data`. Nginx meneruskan `/api/visit-context/` ke layanan integrasi di luar STB. VM backup menyimpan snapshot SQLite untuk uji pemulihan.
 
 API publik menampilkan konten berstatus terbit. Data demo bersifat fiktif dan dimasukkan secara eksplisit. Nginx membatasi laju permintaan gabungan ke gateway sebesar 10 permintaan per detik dengan burst 20.
 
@@ -45,30 +45,23 @@ docker compose exec core-service python -m jejaknusantara.create_user
 
 ## Deploy produksi di STB
 
-API inti dan Rencana Kunjungan berjalan di STB. Laptop dan VM backup bisa dimatikan. Pastikan Docker berjalan dan periksa arsitektur STB dengan `uname -m`. Ambil [snapshot SQLite](#backup-sqlite-dan-uji-pemulihan-di-vm) sebelum memperbarui stack yang sudah dipakai.
+Jalankan core dan gateway di STB. Untuk Rencana Kunjungan, siapkan [layanan integrasi di host terpisah](integration-service/README.txt) yang dapat dijangkau dari STB. Host integrasi perlu tetap aktif selama demo. VM backup bisa dimatikan.
 
-Untuk checkout STB yang sudah menerima konfigurasi secara manual, pindahkan dulu salinan `integration-service/Dockerfile.stb` yang masih *untracked* ke direktori cadangan di luar repo sebelum `git pull --ff-only origin main`. Setelah pull, gunakan kedua file Compose di bawah. Pertahankan nama proyek Compose lama agar volume `catalog-data` tetap sama. Jika sebelumnya memakai `-p`, sertakan nilai yang sama di fungsi `stb_compose`.
+Pastikan Docker berjalan. Ambil [snapshot SQLite](#backup-sqlite-dan-uji-pemulihan-di-vm) sebelum memperbarui stack. Pertahankan nama proyek Compose lama agar volume `catalog-data` tetap sama. Jika sebelumnya memakai `-p`, sertakan nama proyek itu pada perintah Compose di bawah.
 
-Salin `.env.example` menjadi `.env` di STB jika berkas itu belum ada. Isi `JEJAK_GATEWAY_PORT=80` jika Cloudflare Tunnel berjalan di host dan meneruskan trafik ke `http://127.0.0.1:80`. File `docker-compose.stb.yml` mengatur alamat upstream integrasi. Pertahankan konfigurasi tunnel yang sudah aktif. Untuk instalasi baru yang menjalankan tunnel sebagai kontainer, isi `TUNNEL_TOKEN` langsung di `.env` STB dan petakan domain ke `http://gateway:80`.
+Salin `.env.example` menjadi `.env` di STB jika berkas itu belum ada. Isi `JEJAK_INTEGRATION_UPSTREAM` dengan alamat host integrasi dalam format `host:port`, misalnya `192.168.1.50:18085`.
 
-Dari akar repo di STB, siapkan image `core-service` lebih dulu pada instalasi baru atau saat kode inti berubah. Layanan integrasi memakai ulang image inti untuk menghemat ruang penyimpanan.
+Pertahankan pengaturan Cloudflare yang sudah aktif. Isi `JEJAK_GATEWAY_PORT=80` jika `cloudflared` berjalan di host dan meneruskan trafik ke `http://127.0.0.1:80`. Jika tunnel dijalankan sebagai kontainer, isi `TUNNEL_TOKEN` di `.env` STB dan petakan domain ke `http://gateway:80`.
 
 ```bash
-stb_compose() { docker compose -f docker-compose.yml -f docker-compose.stb.yml "$@"; }
-
-# Instalasi baru atau pembaruan kode inti.
-DOCKER_BUILDKIT=0 stb_compose build core-service
-
-# Bangun integrasi dan pastikan kedua layanan sehat sebelum memperbarui gateway.
-DOCKER_BUILDKIT=0 stb_compose build visit-context
-stb_compose up -d --no-build --wait --wait-timeout 120 core-service visit-context
-stb_compose run --rm --no-deps gateway nginx -t
-stb_compose up -d --no-build --wait gateway
-stb_compose ps
-curl -fsS "http://$(stb_compose port gateway 80)/api/health"
+docker compose run --rm --no-deps gateway nginx -t
+docker compose up -d --build --wait core-service
+docker compose up -d --force-recreate --wait gateway
+docker compose ps
+curl -fsS "http://$(docker compose port gateway 80)/api/health"
 ```
 
-Untuk tunnel yang dikelola `systemd`, cek dengan `systemctl is-active cloudflared`. Jika tunnel dijalankan lewat Compose, jalankan `stb_compose --profile tunnel up -d tunnel`.
+Untuk tunnel yang dikelola `systemd`, cek dengan `systemctl is-active cloudflared`. Untuk tunnel Compose, jalankan `docker compose --profile tunnel up -d tunnel`. Jika STB pernah menjalankan kontainer `visit-context`, hentikan kontainer lama setelah rute ke host integrasi lolos uji. Pertahankan volume `catalog-data`.
 
 Uji rute berikut dari luar jaringan STB. Respons Rencana Kunjungan gabungan memuat `hazards` dan `facilities`. Setiap filter harus mengembalikan bagian yang diminta dengan status `ready` atau `empty`.
 
@@ -131,9 +124,9 @@ Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta c
 
 ## Integrasi API mitra
 
-**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dan fasilitas kesehatan dari layanan integrasi di STB. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan.
+**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dan fasilitas kesehatan dari layanan integrasi di luar STB. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan.
 
-APK memakai hostname HTTPS JejakNusantara untuk katalog, login, dan Rencana Kunjungan. Layanan integrasi juga bisa dijalankan tersendiri saat pengembangan. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
+APK memakai hostname HTTPS JejakNusantara untuk katalog, login, dan Rencana Kunjungan. Gateway mengarahkan permintaan Rencana Kunjungan ke host integrasi sesuai `JEJAK_INTEGRATION_UPSTREAM`. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
 
 | Mitra | Kontrak dan akses yang tersedia |
 | --- | --- |
