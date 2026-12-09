@@ -4,6 +4,7 @@
     "slug": "jejaknusantara",
     "scheme": "jejaknusantara",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "platforms": [
       "android",
       "web"
@@ -12,10 +13,25 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "android": {
+            "backgroundColor": "#F7F3E8",
+            "image": "./assets/splash-icon.png",
+            "imageWidth": 160
+          }
+        }
+      ]
     ],
     "android": {
-      "package": "id.jejaknusantara.mobile"
+      "package": "id.jejaknusantara.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#1A4437",
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon-monochrome.png"
+      }
     }
   }
 }
