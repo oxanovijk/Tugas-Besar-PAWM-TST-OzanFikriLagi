@@ -32,6 +32,12 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/adaptive-icon-monochrome.png"
       }
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "395e3358-0df9-4404-b756-c487a1239fe6"
+      }
+    },
+    "owner": "oxanovijks-team"
   }
 }
