@@ -49,7 +49,8 @@ flowchart LR
 
 ### Core Capabilities
 - **Public Catalog:** Browse, search, and filter published tourism destinations and navigate many-to-many links to cultural heritage stories without authentication.
-- **Session Authentication:** Email/password login backed by Argon2id password hashing and opaque Bearer session tokens.
+- **Session Authentication:** Email/password login backed by Argon2id password hashing and revocable JWT Bearer sessions.
+- **Partner Access:** One revocable service credential per partner group for the partner catalog endpoint.
 - **Personal Favorites:** Authenticated users can list, add, and remove published destinations in their personal favorites list.
 
 ---
@@ -73,7 +74,7 @@ flowchart LR
 ## 3. Authentication & Security
 
 ### Bearer Token Authentication
-Protected endpoints require an `Authorization` header with an opaque Bearer token issued by `POST /api/auth/login`:
+User endpoints require an `Authorization` header with the JWT Bearer token issued by `POST /api/auth/login`.
 
 ```http
 Authorization: Bearer <access_token>
@@ -81,11 +82,20 @@ Authorization: Bearer <access_token>
 
 | Property | Specification |
 | --- | --- |
-| **Token Format** | 32 random bytes, URL-safe Base64 without padding (43 characters matching `^[A-Za-z0-9_-]{43}$`) |
+| **Token Format** | Compact JWT signed with HS256. Previously issued opaque sessions remain valid until revoked or expired. |
 | **Token Storage** | Only the **SHA-256 hex digest** is persisted in `auth_sessions`; raw tokens are never stored server-side |
 | **Session Lifetime** | `3600` seconds (1 hour) |
 | **Multi-Session Support** | Multiple active sessions per account are allowed; `POST /api/auth/logout` revokes only the caller's token |
 | **Password Hashing** | Argon2id (`memory_cost = 19 MiB`, `time_cost = 2`, `parallelism = 1`) |
+
+### Partner API Key
+
+`GET /api/partners/destinations` accepts the same `q`, `region`, and `category` filters and returns the same published destination summary list as the public catalog endpoint. Call it from your service with the `X-API-Key` header. Request the group's credential via the API Registry contact. An absent, invalid, or revoked key returns `401`. The operator can create and revoke one active key per group using `python -m jejaknusantara.partner_keys create <group>` and `python -m jejaknusantara.partner_keys revoke <group>`.
+
+```bash
+curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
+  -H "X-API-Key: $JEJAK_PARTNER_API_KEY"
+```
 
 ### Security Headers & Protections
 - **`Cache-Control: no-store`:** Returned on every response (success and error) from `/api/auth/*` and `/api/me/favorites*` endpoints to prevent caching of sensitive data.
@@ -171,7 +181,7 @@ Extends `StorySummary` with:
 ### `LoginResult`
 | Field | Type | Description |
 | --- | --- | --- |
-| `access_token` | `string` | 43-character opaque URL-safe Bearer token |
+| `access_token` | `string` | Signed JWT Bearer token |
 | `token_type` | `string` | Always `"bearer"` |
 | `expires_in` | `integer` | Token lifetime in seconds (`3600`) |
 | `user` | `Account` | Authenticated user's profile |
@@ -186,6 +196,7 @@ Extends `StorySummary` with:
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | Public | — | Health check & database connectivity probe |
 | `GET` | `/api/destinations` | Public | — | List/search published destinations |
+| `GET` | `/api/partners/destinations` | `X-API-Key` | `Mitra` | List/search published destinations for an authorized group |
 | `GET` | `/api/destinations/{destination_id}` | Public | — | Get destination detail & related stories |
 | `GET` | `/api/cultural-stories/{story_id}` | Public | — | Get cultural story detail & related destinations |
 | `POST` | `/api/auth/login` | Public | `Akun` | Authenticate and issue Bearer session token |
@@ -387,7 +398,7 @@ Authenticates a user with email and password and creates a new 1-hour Bearer ses
 - **`200 OK`** — `LoginResult`
   ```json
   {
-    "access_token": "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE",
+    "access_token": "<signed-jwt>",
     "token_type": "bearer",
     "expires_in": 3600,
     "user": {

@@ -45,7 +45,7 @@ Untuk memakai gateway lokal pada emulator, isi `EXPO_PUBLIC_API_URL=http://10.0.
 
 ## Sesi akun
 
-Aplikasi mengirim login ke `POST /api/auth/login`, memeriksa token lewat `GET /api/auth/me`, dan mengakhiri sesi lewat `POST /api/auth/logout`. Android menyimpan sesi dengan Expo SecureStore. Expo Web menyimpan sesi selama tab browser terbuka. Token terkait alamat backend saat login. Build Android menggunakan HTTPS untuk autentikasi. HTTP hanya diizinkan untuk alamat emulator atau loopback pada mode pengembangan.
+Aplikasi memperoleh JWT lewat `POST /api/auth/login`, memeriksa sesi lewat `GET /api/auth/me`, dan mengakhirinya lewat `POST /api/auth/logout`. Android menyimpan sesi dengan Expo SecureStore. Expo Web menyimpan sesi selama tab browser terbuka. Token terkait alamat backend saat login. Build Android menggunakan HTTPS untuk autentikasi. HTTP hanya diizinkan untuk alamat emulator atau loopback pada mode pengembangan. Hubungi kelompok melalui API Registry K01 untuk akses akun demo.
 
 ## Tes lokal
 
@@ -53,5 +53,17 @@ Aplikasi mengirim login ke `POST /api/auth/login`, memeriksa token lewat `GET /a
 npm run typecheck
 npm test
 ```
+
+[Laporan pengujian](LAPORAN_TESTING.pdf) memuat hasil tes otomatis dan skenario fungsional untuk katalog, autentikasi, dan integrasi.
+
+## Menyiapkan APK dengan EAS
+
+Build dilakukan dari direktori `mobile/` menggunakan akun Expo kelompok. Pada pemasangan pertama, masuk dan kaitkan checkout ke proyek Expo melalui `npx eas-cli@latest login` dan `npx eas-cli@latest init`. Gunakan keystore kelompok yang sama untuk memperbarui APK yang sudah dibagikan.
+
+```shell
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Profil `preview` menghasilkan APK yang bisa dipasang langsung. Setelah build, simpan sebagai `Aplikasi_Release.apk` dan periksa ikon, splash, login, katalog, dan kedua kartu Rencana Kunjungan pada HP Android lewat hostname HTTPS kelompok.
 
 Data demo fiktif disediakan oleh backend. Foto ilustrasi lanskap Jawa dibuat dengan ImageGen dan dipakai sebagai pembuka katalog.

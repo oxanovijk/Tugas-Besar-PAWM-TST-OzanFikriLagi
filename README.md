@@ -8,18 +8,21 @@ Permintaan publik masuk lewat Cloudflare Tunnel ke gateway Nginx di STB. Katalog
 
 API publik menampilkan konten berstatus terbit. Data demo bersifat fiktif dan dimasukkan secara eksplisit. Nginx membatasi laju permintaan gabungan ke gateway sebesar 10 permintaan per detik dengan burst 20.
 
+Domain inti menghubungkan destinasi dan cerita budaya. Sebuah cerita terbit dapat membuat beberapa destinasi muncul dalam pencarian dan menjadi jalur navigasi antartempat. Rencana Kunjungan dan Favorit mendukung eksplorasi, sementara login dan sesi menangani akses pengguna.
+
 ## Cara mengakses API
 
 Akses lokal dari perangkat yang menjalankan Docker tersedia di `http://127.0.0.1:8080`. Dokumentasi interaktif ada di `/docs` dan kontrak OpenAPI ada di `/openapi.json`.
 
-Hostname JejakNusantara untuk kelas K01 adalah [ozanfikrilagi.stei.fun](https://ozanfikrilagi.stei.fun). Dokumentasi publik tersedia melalui [Swagger](https://ozanfikrilagi.stei.fun/api/docs) dan [OpenAPI](https://ozanfikrilagi.stei.fun/api/openapi.json). Endpoint baca publik dapat digunakan langsung. Login dengan akun demo diperlukan untuk melihat profil dan mengelola favorit. Hubungi kelompok untuk akses akun demo.
+Hostname JejakNusantara untuk kelas K01 adalah [ozanfikrilagi.stei.fun](https://ozanfikrilagi.stei.fun). Dokumentasi publik tersedia melalui [Swagger](https://ozanfikrilagi.stei.fun/api/docs) dan [OpenAPI](https://ozanfikrilagi.stei.fun/api/openapi.json). Endpoint baca publik dapat digunakan langsung. Hubungi kelompok melalui API Registry K01 untuk akses akun demo atau API key mitra. Kredensial dibagikan melalui kanal privat.
 
 - `GET /api/health` mengembalikan `{"status":"ok"}` jika database dapat dibaca.
 - `GET /api/destinations` menampilkan katalog terbit. Parameter opsional `q` mencari nama, deskripsi, atau judul cerita terbit terkait. `region` dan `category` menyaring nama wilayah dan kategori.
 - `GET /api/destinations/{destination_id}` menampilkan detail, koordinat, informasi kunjungan, dan ringkasan cerita terbit terkait.
 - `GET /api/cultural-stories/{story_id}` menampilkan narasi, sumber, dan destinasi terbit terkait.
-- `POST /api/auth/login` menerbitkan token Bearer. Gunakan token untuk `GET /api/auth/me` dan `POST /api/auth/logout`.
+- `POST /api/auth/login` menerbitkan JWT Bearer. Gunakan token untuk `GET /api/auth/me` dan `POST /api/auth/logout`.
 - `GET /api/me/favorites` menampilkan favorit akun. `PUT` dan `DELETE /api/me/favorites/{destination_id}` menambah atau menghapus favorit.
+- `GET /api/partners/destinations` menyediakan katalog terbit dan filter yang sama untuk kelompok mitra lewat header `X-API-Key`.
 
 Gunakan data fiktif yang dimasukkan dengan perintah seed untuk mencoba alur berikut.
 
@@ -31,6 +34,23 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/health'
 ```
 
 ID yang tidak tersedia atau konten draf menghasilkan `404`. Parameter pencarian di atas 100 karakter menghasilkan `422`. Permintaan berlebih dapat menerima `429` dari gateway.
+
+### Menyiapkan akun demo dan akses mitra
+
+Jalankan dari checkout yang mengelola database. Sediakan satu akun uji untuk penilai. Untuk tiap kelompok mitra, buat satu key, catat kelompok penerima, lalu bagikan key melalui kanal privat.
+
+```bash
+docker compose exec core-service python -m jejaknusantara.create_user
+docker compose exec core-service python -m jejaknusantara.partner_keys create nama-kelompok
+docker compose exec core-service python -m jejaknusantara.partner_keys revoke nama-kelompok
+```
+
+Perintah `revoke` digunakan saat akses berakhir atau perlu diganti. Setelah dicabut, buat key baru bila kelompok masih membutuhkan akses. Contoh request dari sisi mitra menggunakan variabel lokal yang sudah diisi dengan key yang diterima.
+
+```bash
+curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
+  -H "X-API-Key: $JEJAK_PARTNER_API_KEY"
+```
 
 ## Menjalankan stack lokal
 
@@ -49,7 +69,7 @@ Jalankan core dan gateway di STB. Untuk Rencana Kunjungan, siapkan [layanan inte
 
 Pastikan Docker berjalan. Ambil [snapshot SQLite](#backup-sqlite-dan-uji-pemulihan-di-vm) sebelum memperbarui stack. Pertahankan nama proyek Compose lama agar volume `catalog-data` tetap sama. Jika sebelumnya memakai `-p`, sertakan nama proyek itu pada perintah Compose di bawah.
 
-Salin `.env.example` menjadi `.env` di STB jika berkas itu belum ada. Isi `JEJAK_INTEGRATION_UPSTREAM` dengan alamat host integrasi dalam format `host:port`, misalnya `192.168.1.50:18085`.
+Salin `.env.example` menjadi `.env` di STB jika berkas itu belum ada. Isi `JEJAK_INTEGRATION_UPSTREAM` dengan alamat host integrasi dalam format `host:port`, misalnya `192.168.1.50:18085`. Gunakan `JEJAK_JWT_SECRET` yang acak dengan minimal 32 byte untuk produksi, lalu simpan nilai yang sama di penyimpanan rahasia kelompok untuk pemulihan. Saat variabel kosong, core membuat kunci acak dan menyimpannya di SQLite.
 
 Pertahankan pengaturan Cloudflare yang sudah aktif. Isi `JEJAK_GATEWAY_PORT=80` jika `cloudflared` berjalan di host dan meneruskan trafik ke `http://127.0.0.1:80`. Jika tunnel dijalankan sebagai kontainer, isi `TUNNEL_TOKEN` di `.env` STB dan petakan domain ke `http://gateway:80`.
 
@@ -63,6 +83,8 @@ curl -fsS "http://$(docker compose port gateway 80)/api/health"
 
 Untuk tunnel yang dikelola `systemd`, cek dengan `systemctl is-active cloudflared`. Untuk tunnel Compose, jalankan `docker compose --profile tunnel up -d tunnel`. Jika STB pernah menjalankan kontainer `visit-context`, hentikan kontainer lama setelah rute ke host integrasi lolos uji. Pertahankan volume `catalog-data`.
 
+Deploy aplikasi mobile yang sudah menerima JWT bersama pembaruan backend. Sesi opaque yang sudah diterbitkan tetap berlaku sampai kedaluwarsa. Build mobile sebelum pembaruan JWT perlu diperbarui agar bisa membaca format login baru.
+
 Uji rute berikut dari luar jaringan STB. Respons Rencana Kunjungan gabungan memuat `hazards` dan `facilities`. Setiap filter harus mengembalikan bagian yang diminta dengan status `ready` atau `empty`.
 
 ```bash
@@ -73,9 +95,11 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=
 curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=facilities'
 ```
 
+Coba login dan buka profil dari APK yang sudah mendukung JWT. Uji juga `GET /api/partners/destinations`. Endpoint harus merespons `401` tanpa key dan `200` dengan key mitra yang masih aktif. Gunakan contoh header di bagian akses mitra.
+
 ## Backup SQLite dan uji pemulihan di VM
 
-Jalankan dari checkout yang menjalankan stack di STB. Simpan snapshot dan checksum di direktori pengguna, di luar repositori.
+Jadwalkan backup berkala pada STB dan ambil snapshot sebelum pembaruan. Jalankan dari checkout yang menjalankan stack di STB. Simpan snapshot dan checksum di direktori pengguna, di luar repositori.
 
 ```bash
 umask 077
@@ -114,7 +138,7 @@ curl -fsS http://127.0.0.1:8081/api/health
 curl -fsS http://127.0.0.1:8081/api/destinations
 ```
 
-Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta cerita. Profil tunnel tetap nonaktif selama uji pemulihan.
+Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta cerita. Profil tunnel tetap nonaktif selama uji pemulihan. Jika snapshot lama dipakai kembali untuk produksi, cabut ulang API key yang sudah dicabut sejak snapshot dibuat sebelum membuka akses publik.
 
 ## Verifikasi dan serah terima
 
