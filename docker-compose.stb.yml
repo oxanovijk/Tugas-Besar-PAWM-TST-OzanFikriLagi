@@ -1,0 +1,31 @@
+services:
+  core-service:
+    healthcheck:
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
+  gateway:
+    environment:
+      JEJAK_INTEGRATION_UPSTREAM: visit-context:8080
+
+  visit-context:
+    build:
+      context: ./integration-service
+      dockerfile: Dockerfile.stb
+      args:
+        CORE_IMAGE: "${COMPOSE_PROJECT_NAME}-core-service"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    mem_limit: 128m
+    cpus: 0.5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"

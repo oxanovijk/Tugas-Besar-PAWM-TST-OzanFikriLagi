@@ -1,54 +1,29 @@
 JejakNusantara · Layanan Rencana Kunjungan
 
-Menjalankan layanan
+Pengembangan lokal
 
-Jalankan Compose dari akar repositori pada laptop atau host integrasi di
-luar STB. Untuk uji langsung di laptop:
+Jalankan Compose dari akar repositori pada laptop. Port layanan diikat ke
+loopback secara bawaan.
 
     docker compose -f integration-service/compose.yml up -d --build --wait
     curl -fsS http://127.0.0.1:18085/api/health
     curl -fsS http://127.0.0.1:18085/api/visit-context/lembah-ranu
 
-Demo lewat hostname Cloudflare
+Produksi di STB lewat Cloudflare
 
-1. Pilih host fisik yang bisa dijangkau dari STB. Isi JEJAK_INTEGRATION_BIND
-   dengan IP LAN host integrasi dan jalankan Compose seperti di atas.
-   Pertahankan port 18085 atau isi JEJAK_INTEGRATION_PORT jika portnya berbeda.
-   Batasi akses port ke STB melalui firewall host. Contoh pengaturan bind:
+Ikuti bagian "Deploy produksi di STB" pada README.md di akar repo. Gunakan
+docker-compose.yml bersama docker-compose.stb.yml. Nginx menjangkau layanan
+melalui visit-context:8080 pada jaringan Docker internal. Layanan ini tidak
+menerbitkan port ke host. VM backup dan laptop bisa dimatikan.
 
-       Linux:   JEJAK_INTEGRATION_BIND=192.168.1.50 docker compose -f integration-service/compose.yml up -d --build --wait
-       Windows: $env:JEJAK_INTEGRATION_BIND = '192.168.1.50'
-                docker compose -f integration-service/compose.yml up -d --build --wait
+Pakai EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun pada Expo dan build
+APK. Di HP, buka Lembah Ranu dan cek kedua kartu. Respons HTTP 200 dengan
+status stale atau unavailable berarti laporan terbaru mitra belum tersedia.
 
-2. Dari STB, cek http://IP-LAN-HOST:18085/api/health. Isi .env repo pada STB
-   dengan JEJAK_INTEGRATION_UPSTREAM=IP-LAN-HOST:18085 memakai alamat asli
-   tanpa skema atau path. Jalankan dari akar repo di STB:
-
-       docker compose run --rm --no-deps gateway nginx -t
-       docker compose --profile tunnel up -d --force-recreate gateway
-       docker compose --profile tunnel up -d tunnel
-
-   Hostname Cloudflare tetap menunjuk ke gateway yang sama. Jika alamat
-   integrasi belum diisi, rute Rencana Kunjungan merespons 503. Katalog
-   dan login tetap dilayani oleh core.
-
-3. Dari jaringan luar, cek respons core dan kedua bagian integrasi:
-
-       curl -fsS https://ozanfikrilagi.stei.fun/api/destinations
-       curl -fsS https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu
-       curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=facilities'
-       curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=hazards'
-
-   Respons tanpa section harus memuat hazards dan facilities. Respons
-   dengan section hanya memuat data mitra yang diminta. Pastikan status
-   kedua mitra ready atau empty pada uji koneksi. Status stale memakai
-   cache, sedangkan unavailable menandakan data mitra belum tersedia
-   meskipun gateway mengembalikan HTTP 200.
-
-4. Pakai EXPO_PUBLIC_API_URL=https://ozanfikrilagi.stei.fun pada Expo dan
-   build APK. Build rilis memakai alamat itu untuk kedua layanan.
-   Di HP, buka Lembah Ranu dan cek kedua kartu. Selama demo, STB dan host
-   integrasi perlu aktif. VM backup bisa dimatikan.
+Untuk menguji integrasi pada host terpisah, jalankan Compose integrasi dengan
+JEJAK_INTEGRATION_BIND berisi IP LAN host tersebut. Batasi akses port 18085
+ke STB melalui firewall. Stack gateway dasar dapat meneruskan permintaan
+ke host itu melalui JEJAK_INTEGRATION_UPSTREAM=IP-LAN-HOST:18085.
 
 Kontrak
 
@@ -90,6 +65,10 @@ Uji
     python -m pip install -r requirements.txt
     python -m unittest discover -s tests -v
 
-Untuk memeriksa panggilan dan status kedua mitra:
+Untuk memeriksa panggilan dan status kedua mitra di STB:
+
+    docker compose -f docker-compose.yml -f docker-compose.stb.yml logs visit-context
+
+Untuk log saat pengembangan lokal:
 
     docker compose -f integration-service/compose.yml logs visit-context
