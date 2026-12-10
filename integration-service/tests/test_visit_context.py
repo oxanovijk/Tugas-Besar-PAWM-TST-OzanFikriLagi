@@ -79,6 +79,44 @@ class VisitContextTests(TestCase):
         self.assertEqual(data["hazards"]["status"], "unavailable")
         self.assertEqual(len(self.calls), 2)
 
+    def test_gedung_merdeka_context_filters_and_measures_from_the_real_site(self):
+        at_site = {**FACILITY, "id": "at-site", "latitude": -6.921217, "longitude": 107.609178}
+        corner = {"latitude": -6.966, "longitude": 107.654}
+        self.hazards = [{**HAZARD, "id": 3, "lat": corner["latitude"], "lon": corner["longitude"]}, HAZARD]
+        self.facilities = [FACILITY, {**FACILITY, **corner, "id": "outside-radius"}, at_site]
+
+        response = self.client.get("/api/visit-context/gedung-merdeka")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data["demo"])
+        self.assertIn("Gedung Merdeka", data["scope"])
+        self.assertEqual([item["id"] for item in data["hazards"]["items"]], [2])
+        self.assertEqual(
+            [(item["id"], item["distance_m"]) for item in data["facilities"]["items"]],
+            [("at-site", 0), ("faskes-coblong-01", 4158)],
+        )
+        self.assertCountEqual(
+            [(url.host, url.params["bbox"]) for url in self.calls],
+            [
+                ("lululala.stei.fun", "107.5638,-6.9662,107.6545,-6.8762"),
+                ("jinpachi.stei.fun", "107.5638,-6.9662,107.6545,-6.8762"),
+            ],
+        )
+
+    def test_gedung_merdeka_section_retry_keeps_the_demo_cache_separate(self):
+        demo_path = "/api/visit-context/lembah-ranu?section=facilities"
+        self.client.get(demo_path)
+        self.facilities = [{**FACILITY, "id": "new-facility", "latitude": -6.921217, "longitude": 107.609178}]
+
+        response = self.client.get("/api/visit-context/gedung-merdeka?section=facilities")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertNotIn("hazards", data)
+        self.assertEqual([item["id"] for item in data["facilities"]["items"]], ["new-facility"])
+        demo = self.client.get(demo_path).json()
+        self.assertEqual([item["id"] for item in demo["facilities"]["items"]], ["faskes-coblong-01"])
+        self.assertEqual([url.host for url in self.calls], ["jinpachi.stei.fun"] * 2)
+
     def test_road_cache_uses_stale_items_briefly(self):
         self.hazards = [HAZARD]
         self.client.get("/api/visit-context/lembah-ranu")

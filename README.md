@@ -6,7 +6,7 @@ Tugas 2 TST × PWAM · Microservice katalog destinasi wisata lokal dan cerita bu
 
 Permintaan publik masuk lewat Cloudflare Tunnel ke gateway Nginx di STB. Katalog, cerita, login, dan favorit dilayani oleh `core-service`. SQLite menyimpan data core dalam volume Docker `catalog-data`. Nginx meneruskan `/api/visit-context/` ke layanan integrasi di luar STB. VM backup menyimpan snapshot SQLite untuk uji pemulihan.
 
-API publik menampilkan konten berstatus terbit. Data demo bersifat fiktif dan dimasukkan secara eksplisit. Nginx membatasi laju permintaan gabungan ke gateway sebesar 10 permintaan per detik dengan burst 20.
+API publik menampilkan konten berstatus terbit. Katalog budaya bersumber dari dokumentasi situs nyata. Data fiktif untuk pengujian dimasukkan dengan perintah terpisah. Nginx membatasi laju permintaan gabungan ke gateway sebesar 10 permintaan per detik dengan burst 20.
 
 Domain inti menghubungkan destinasi dan cerita budaya. Sebuah cerita terbit dapat membuat beberapa destinasi muncul dalam pencarian dan menjadi jalur navigasi antartempat. Rencana Kunjungan dan Favorit mendukung eksplorasi, sementara login dan sesi menangani akses pengguna.
 
@@ -52,6 +52,16 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
   -H "X-API-Key: $JEJAK_PARTNER_API_KEY"
 ```
 
+Mitra dapat menggunakan ID destinasi untuk membuka detail dan ID cerita untuk membuka daftar destinasi terkait. Contoh untuk katalog budaya setelah terbit.
+
+```bash
+curl -fsSG 'https://ozanfikrilagi.stei.fun/api/partners/destinations' \
+  -H "X-API-Key: $JEJAK_PARTNER_API_KEY" \
+  --data-urlencode 'region=Jawa Barat' --data-urlencode 'q=langkah bersejarah'
+curl -fsS https://ozanfikrilagi.stei.fun/api/destinations/gedung-merdeka
+curl -fsS https://ozanfikrilagi.stei.fun/api/cultural-stories/langkah-bersejarah
+```
+
 ## Menjalankan stack lokal
 
 Jalankan dari akar repo. Isi data fiktif dan buat akun hanya jika diperlukan pada lingkungan demo.
@@ -62,6 +72,18 @@ docker compose exec -T core-service python -m jejaknusantara.seed_demo
 curl -fsS http://127.0.0.1:8080/api/health
 docker compose exec core-service python -m jejaknusantara.create_user
 ```
+
+### Menerbitkan katalog budaya
+
+Setelah core terbaru berjalan, jalankan perintah ini dari checkout yang mengelola SQLite. Di produksi, ambil snapshot terlebih dahulu dan pakai argumen Compose yang sama dengan kontainer core aktif.
+
+```bash
+docker compose exec -T core-service python -m jejaknusantara.publish_cultural_catalog
+```
+
+Perintah ini memasukkan delapan destinasi dan lima cerita terbit, termasuk pasangan Gedung Merdeka dan Hotel Savoy Homann. Menjalankan ulang perintah tidak membuat duplikat atau menimpa isi entri. Jika ID sudah dipakai oleh entri dengan isi berbeda, publikasi dibatalkan dalam satu transaksi. Perintah `seed_demo` disediakan untuk data uji fiktif di lingkungan pengembangan.
+
+Koordinat candi di Kabupaten Magelang mengikuti [peta UNESCO](https://whc.unesco.org/en/list/592/maps). Koordinat Prambanan, Sewu, dan Kalasan mengikuti [Badan Informasi Geospasial](https://sinar.big.go.id/Pencarian/Detail/3899), [Registri Cagar Budaya](https://budaya.data.kemdikbud.go.id/cagarbudaya/objek/KB000346), dan [Jogja Cagar Budaya](https://jogjacagar.jogjaprov.go.id/detail/676/candi-kalasan). Koordinat Gedung Merdeka dan Hotel Savoy Homann mengikuti [Registri Cagar Budaya](https://budaya.data.kemdikbud.go.id/cagarbudaya/objek/KB000250) dan [Badan Informasi Geospasial](https://sinar.big.go.id/Pencarian/Detail/47624).
 
 ## Deploy produksi di STB
 
@@ -83,6 +105,8 @@ curl -fsS "http://$(docker compose port gateway 80)/api/health"
 
 Untuk tunnel yang dikelola `systemd`, cek dengan `systemctl is-active cloudflared`. Untuk tunnel Compose, jalankan `docker compose --profile tunnel up -d tunnel`. Jika STB pernah menjalankan kontainer `visit-context`, hentikan kontainer lama setelah rute ke host integrasi lolos uji. Pertahankan volume `catalog-data`.
 
+Siapkan revisi layanan integrasi di host terpisah dan uji rute `gedung-merdeka` dari STB. Setelah rute siap, jalankan perintah pada bagian [Menerbitkan katalog budaya](#menerbitkan-katalog-budaya).
+
 Deploy aplikasi mobile yang sudah menerima JWT bersama pembaruan backend. Sesi opaque yang sudah diterbitkan tetap berlaku sampai kedaluwarsa. Build mobile sebelum pembaruan JWT perlu diperbarui agar bisa membaca format login baru.
 
 Uji rute berikut dari luar jaringan STB. Respons Rencana Kunjungan gabungan memuat `hazards` dan `facilities`. Setiap filter harus mengembalikan bagian yang diminta dengan status `ready` atau `empty`.
@@ -90,9 +114,9 @@ Uji rute berikut dari luar jaringan STB. Respons Rencana Kunjungan gabungan memu
 ```bash
 curl -fsS https://ozanfikrilagi.stei.fun/api/health
 curl -fsS https://ozanfikrilagi.stei.fun/api/destinations
-curl -fsS https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu
-curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=hazards'
-curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/lembah-ranu?section=facilities'
+curl -fsS https://ozanfikrilagi.stei.fun/api/visit-context/gedung-merdeka
+curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/gedung-merdeka?section=hazards'
+curl -fsS 'https://ozanfikrilagi.stei.fun/api/visit-context/gedung-merdeka?section=facilities'
 ```
 
 Coba login dan buka profil dari APK yang sudah mendukung JWT. Uji juga `GET /api/partners/destinations`. Endpoint harus merespons `401` tanpa key dan `200` dengan key mitra yang masih aktif. Gunakan contoh header di bagian akses mitra.
@@ -148,7 +172,7 @@ Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta c
 
 ## Integrasi API mitra
 
-**Rencana Kunjungan** pada detail Lembah Ranu mengambil data titik rawan dan fasilitas kesehatan dari layanan integrasi di luar STB. Lingkup Kota Bandung pada layar adalah skenario demo karena lokasi destinasi JejakNusantara masih rekaan.
+**Rencana Kunjungan** pada detail Gedung Merdeka memakai koordinat gedung yang sebenarnya. Layanan integrasi di luar STB mengambil titik rawan dan fasilitas kesehatan dalam radius 5 km. Jarak fasilitas dihitung dalam garis lurus. Lembah Ranu masih tersedia sebagai skenario fiktif untuk pengujian.
 
 APK memakai hostname HTTPS JejakNusantara untuk katalog, login, dan Rencana Kunjungan. Gateway mengarahkan permintaan Rencana Kunjungan ke host integrasi sesuai `JEJAK_INTEGRATION_UPSTREAM`. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
 

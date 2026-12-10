@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -5,6 +8,8 @@ from unittest import TestCase
 from fastapi.testclient import TestClient
 
 from jejaknusantara.api import create_app
+from jejaknusantara.database import connect
+from jejaknusantara.partner_keys import create_key
 from jejaknusantara.seed_demo import seed_demo
 
 
@@ -128,6 +133,84 @@ class ApiTest(TestCase):
             [item["id"] for item in response.json()],
             ["lembah-ranu", "padepokan-sora"],
         )
+
+    def publish_cultural_catalog(self):
+        return subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "jejaknusantara.publish_cultural_catalog"],
+            env={**os.environ, "JEJAK_DATABASE": str(self.database)},
+            capture_output=True,
+            encoding="utf-8",
+        )
+
+    def test_publishing_adds_verified_catalog_and_preserves_existing_items(self):
+        key = create_key(self.database, "mitra-uji")
+        original = self.client.get("/api/destinations/lembah-ranu").json()
+        for _ in range(2):
+            result = self.publish_cultural_catalog()
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        catalog = self.client.get("/api/destinations").json()
+        self.assertCountEqual(
+            [item["id"] for item in catalog],
+            [
+                "lembah-ranu", "padepokan-sora", "candi-borobudur", "candi-mendut",
+                "candi-pawon", "candi-prambanan", "candi-sewu", "candi-kalasan",
+                "gedung-merdeka", "hotel-savoy-homann",
+            ],
+        )
+        self.assertEqual(self.client.get("/api/destinations/lembah-ranu").json(), original)
+        self.assertEqual(self.client.get("/api/destinations/situs-temu").status_code, 404)
+
+        destination = self.client.get("/api/destinations/gedung-merdeka").json()
+        self.assertEqual((destination["latitude"], destination["longitude"]), (-6.921217, 107.609178))
+        self.assertEqual([story["id"] for story in destination["stories"]], ["langkah-bersejarah"])
+        story = self.client.get("/api/cultural-stories/langkah-bersejarah").json()
+        self.assertIn("mkaa.kemlu.go.id", story["source"])
+        self.assertCountEqual(
+            [item["id"] for item in story["destinations"]],
+            ["gedung-merdeka", "hotel-savoy-homann"],
+        )
+        partner = self.client.get(
+            "/api/partners/destinations",
+            params={"region": "Jawa Barat", "category": "Budaya", "q": "langkah bersejarah"},
+            headers={"X-API-Key": key},
+        )
+        self.assertEqual(partner.status_code, 200)
+        self.assertCountEqual([item["id"] for item in partner.json()], ["gedung-merdeka", "hotel-savoy-homann"])
+        temples = self.client.get("/api/destinations", params={"q": "sumbu"}).json()
+        self.assertCountEqual([item["id"] for item in temples], ["candi-borobudur", "candi-mendut", "candi-pawon"])
+
+    def test_publication_rolls_back_for_an_existing_story_with_different_content(self):
+        with connect(self.database) as database:
+            database.execute("""
+                INSERT INTO cultural_stories (id, title, category, narrative, source, status)
+                VALUES ('langkah-bersejarah', 'Langkah Bersejarah di Jalan Asia Afrika',
+                        'Sejarah', 'Narasi lain', 'Sumber lain', 'published')
+            """)
+        story_path = "/api/cultural-stories/langkah-bersejarah"
+        original = self.client.get(story_path).json()
+        result = self.publish_cultural_catalog()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("langkah-bersejarah", result.stderr)
+        catalog = self.client.get("/api/destinations").json()
+        self.assertCountEqual([item["id"] for item in catalog], ["lembah-ranu", "padepokan-sora"])
+        self.assertEqual(self.client.get(story_path).json(), original)
+
+    def test_publication_rolls_back_for_an_existing_destination_with_different_content(self):
+        with connect(self.database) as database:
+            database.execute("""
+                INSERT INTO destinations (
+                    id, name, region, category, description, latitude, longitude, visit_information, status
+                ) VALUES ('gedung-merdeka', 'Gedung Merdeka', 'Jawa Barat', 'Budaya',
+                          'Deskripsi lain', -6.921217, 107.609178, 'Informasi lain', 'published')
+            """)
+        destination_path = "/api/destinations/gedung-merdeka"
+        original = self.client.get(destination_path).json()
+        result = self.publish_cultural_catalog()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("gedung-merdeka", result.stderr)
+        self.assertEqual(self.client.get(destination_path).json(), original)
+        self.assertEqual(self.client.get("/api/destinations/candi-borobudur").status_code, 404)
 
     def test_fresh_database_starts_without_demo_records(self):
         fresh_database = self.database.with_name("fresh.sqlite3")

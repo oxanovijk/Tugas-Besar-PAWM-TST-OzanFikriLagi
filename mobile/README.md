@@ -13,7 +13,7 @@ npm run web
 
 Expo Web dan Android menggunakan `https://ozanfikrilagi.stei.fun` secara bawaan. Jika `mobile/.env` memuat alamat lama, hapus penggantian URL atau samakan dengan `.env.example`, lalu mulai ulang Expo.
 
-Untuk mencoba **Rencana Kunjungan**, buka **Lembah Ranu** untuk melihat kartu **Kondisi jalan sekitar** dan **Fasilitas kesehatan**. Katalog, login, dan Rencana Kunjungan memakai `EXPO_PUBLIC_API_URL` melalui gateway yang sama. Siapkan rute gateway sesuai [panduan layanan integrasi](../integration-service/README.txt).
+Untuk mencoba **Rencana Kunjungan** pada destinasi nyata, buka **Gedung Merdeka** setelah katalog budaya terbit. Kartu **Kondisi jalan sekitar** dan **Fasilitas kesehatan** memakai data mitra untuk area Gedung Merdeka. Katalog, login, dan Rencana Kunjungan memakai `EXPO_PUBLIC_API_URL` melalui gateway yang sama. Siapkan rute gateway sesuai [panduan layanan integrasi](../integration-service/README.txt).
 
 Saat pengembangan, layanan integrasi juga bisa diuji langsung. Jalankan Compose integrasi di laptop dan isi `EXPO_PUBLIC_INTEGRATION_URL` di `mobile/.env` dengan `http://127.0.0.1:18085` untuk Expo Web lokal atau `http://10.0.2.2:18085` untuk emulator Android Studio. Mulai ulang Expo setelah mengubah konfigurasi. Build rilis selalu memakai alamat gateway dari `EXPO_PUBLIC_API_URL`.
 
@@ -24,6 +24,7 @@ Untuk mencoba API lokal, jalankan stack dari akar repo, isi katalog demo, dan bu
 ```shell
 docker compose up -d --build --wait
 docker compose exec -T core-service python -m jejaknusantara.seed_demo
+docker compose exec -T core-service python -m jejaknusantara.publish_cultural_catalog
 docker compose exec core-service python -m jejaknusantara.create_user
 ```
 
@@ -38,8 +39,8 @@ Untuk memakai gateway lokal pada emulator, isi `EXPO_PUBLIC_API_URL=http://10.0.
 
 ## Coba alur utama
 
-1. Di Jelajah, cari `lentera` untuk melihat dua destinasi demo. Coba filter Alam atau Budaya.
-2. Buka Lembah Ranu, baca Tradisi Lentera, lalu buka Padepokan Sora dari daftar destinasi terkait.
+1. Di Jelajah, cari `langkah bersejarah` agar Gedung Merdeka dan Hotel Savoy Homann muncul melalui judul cerita. Coba filter Jawa Barat atau Budaya.
+2. Buka Gedung Merdeka dan cek kedua kartu Rencana Kunjungan. Baca Langkah Bersejarah, lalu buka Hotel Savoy Homann dari daftar destinasi terkait. Jika data demo lokal dipasang, cari `lentera` untuk menguji alur Lembah Ranu dan Padepokan Sora.
 3. Di Akun, coba form kosong, kata sandi yang keliru, dan akun uji yang Anda buat. Login berhasil menampilkan profil. Tutup lalu buka aplikasi untuk memeriksa pemulihan sesi. Ketuk Keluar untuk menghapus sesi di perangkat dan meminta server mencabut token.
 4. Coba pencarian tanpa hasil atau hentikan API lokal sementara untuk melihat kondisi kosong, pesan kesalahan, dan aksi coba lagi.
 
