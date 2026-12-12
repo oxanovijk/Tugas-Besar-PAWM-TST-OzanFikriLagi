@@ -48,6 +48,14 @@ VISIT_AREAS = {
         destination_type="nature",
         demo=True,
     ),
+    "padepokan-sora": VisitArea(
+        "Skenario demo Kota Bandung",
+        -6.91,
+        107.61,
+        "107.55,-6.97,107.70,-6.85",
+        destination_type="cultural",
+        demo=True,
+    ),
     # Katalog Budaya — Kota Bandung (tercakup mitra LintasSiaga & SetaraSehat + cuaca/keramaian)
     "gedung-merdeka": VisitArea(
         "Sekitar Gedung Merdeka, Kota Bandung (radius 5 km)",

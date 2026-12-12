@@ -163,7 +163,7 @@ class VisitContextTests(TestCase):
         self.assertEqual(response.json()["hazards"]["status"], "unavailable")
 
     def test_unmapped_destination_does_not_call_upstream(self):
-        self.assertEqual(self.client.get("/api/visit-context/padepokan-sora").status_code, 404)
+        self.assertEqual(self.client.get("/api/visit-context/destinasi-tidak-ada").status_code, 404)
         self.assertEqual(self.calls, [])
 
     def test_road_feed_pauses_briefly_after_an_outage(self):
