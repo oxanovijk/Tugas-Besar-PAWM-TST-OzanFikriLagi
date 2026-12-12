@@ -1,9 +1,10 @@
+from datetime import datetime
 from unittest import TestCase
 
 import httpx2
 from fastapi.testclient import TestClient
 
-from visit_api import create_app
+from visit_api import WIB, create_app, estimate_crowd_level
 
 
 HAZARD = {
@@ -28,18 +29,38 @@ FACILITY = {
     "readiness_status": "Siap Melayani",
 }
 
+OPENWEATHER_HEAVY_RAIN = {
+    "weather": [{"id": 502, "main": "Rain", "description": "hujan lebat", "icon": "10d"}],
+    "main": {"temp": 15.4, "feels_like": 14.8, "humidity": 92},
+    "wind": {"speed": 11.2},
+}
+
+OPENWEATHER_FOG = {
+    "weather": [{"id": 741, "main": "Fog", "description": "kabut tebal", "icon": "50d"}],
+    "main": {"temp": 17.5, "feels_like": 17.2, "humidity": 95},
+    "wind": {"speed": 2.0},
+}
+
 
 class VisitContextTests(TestCase):
     def setUp(self):
         self.seconds = 0
         self.unavailable = False
         self.facilities_unavailable = False
+        self.weather_unavailable = False
+        self.weather_payload = OPENWEATHER_HEAVY_RAIN
         self.calls = []
         self.hazards = []
         self.facilities = [FACILITY]
+        # Default fixed weekday morning (Selasa, 08:00 WIB)
+        self.current_time = datetime(2026, 12, 8, 8, 0, tzinfo=WIB)
 
         def respond(request):
             self.calls.append(request.url)
+            if request.url.host == "api.openweathermap.org":
+                if self.weather_unavailable:
+                    raise httpx2.ReadTimeout("weather timeout", request=request)
+                return httpx2.Response(200, json=self.weather_payload)
             if request.url.host == "jinpachi.stei.fun":
                 if self.facilities_unavailable:
                     raise httpx2.ReadTimeout("upstream timeout", request=request)
@@ -50,7 +71,13 @@ class VisitContextTests(TestCase):
                 raise httpx2.ReadTimeout("upstream timeout", request=request)
             return httpx2.Response(200, json={"city": "Bandung", "total": len(self.hazards), "hazards": self.hazards})
 
-        app = create_app(transport=httpx2.MockTransport(respond), clock=lambda: self.seconds)
+        self.respond = respond
+        app = create_app(
+            transport=httpx2.MockTransport(respond),
+            clock=lambda: self.seconds,
+            weather_api_key="",
+            now=lambda: self.current_time,
+        )
         self.client = self.enterContext(TestClient(app))
 
     def test_demo_context_includes_both_public_feeds(self):
@@ -58,10 +85,16 @@ class VisitContextTests(TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(data["demo"])
-        self.assertEqual(set(data), {"scope", "demo", "hazards", "facilities"})
+        self.assertEqual(
+            set(data),
+            {"scope", "demo", "hazards", "facilities", "weather", "crowd_level", "best_visit_time", "warnings"},
+        )
         self.assertEqual(data["hazards"]["status"], "empty")
         self.assertEqual(data["facilities"]["status"], "ready")
         self.assertEqual(data["facilities"]["items"][0]["name"], "Puskesmas Dago")
+        self.assertEqual(data["weather"]["source"], "fallback")
+        self.assertEqual(data["crowd_level"], "low")
+        self.assertEqual(data["warnings"], [])
         self.assertCountEqual(
             [(url.host, url.path, url.params["bbox"]) for url in self.calls],
             [
@@ -189,3 +222,113 @@ class VisitContextTests(TestCase):
         self.assertEqual(self.client.get(path).json()["facilities"]["status"], "stale")
         self.seconds = 3601
         self.assertEqual(self.client.get(path).json()["facilities"]["status"], "unavailable")
+
+    def test_openweather_free_api_response_caching_and_nature_warnings(self):
+        app = create_app(
+            transport=httpx2.MockTransport(self.respond),
+            clock=lambda: self.seconds,
+            weather_api_key="free-tier-key",
+            weather_cache_ttl=1200,
+            now=lambda: self.current_time,
+        )
+        with TestClient(app) as client:
+            first = client.get("/api/visit-context/lembah-ranu?section=weather")
+            self.assertEqual(first.status_code, 200)
+            data = first.json()
+            self.assertNotIn("hazards", data)
+            self.assertNotIn("facilities", data)
+            self.assertEqual(data["weather"]["source"], "openweathermap")
+            self.assertEqual(data["weather"]["temperature_c"], 15.4)
+            self.assertEqual(data["weather"]["weather_code"], 502)
+            self.assertEqual(data["weather"]["icon"], "10d")
+            self.assertTrue(any("hujan lebat" in w.lower() for w in data["warnings"]))
+            self.assertTrue(any("angin kencang" in w.lower() for w in data["warnings"]))
+            self.assertTrue(any("dingin" in w.lower() for w in data["warnings"]))
+
+            weather_calls = [u for u in self.calls if u.host == "api.openweathermap.org"]
+            self.assertEqual(len(weather_calls), 1)
+            self.assertEqual(weather_calls[0].path, "/data/2.5/weather")
+            self.assertEqual(weather_calls[0].params["appid"], "free-tier-key")
+            self.assertEqual(weather_calls[0].params["units"], "metric")
+            self.assertEqual(weather_calls[0].params["lang"], "id")
+
+            # Dalam TTL 20 menit, harus menggunakan cache in-memory
+            self.seconds = 600
+            client.get("/api/visit-context/lembah-ranu?section=weather")
+            self.assertEqual(len([u for u in self.calls if u.host == "api.openweathermap.org"]), 1)
+
+            # Lewat TTL 20 menit, ambil ulang dari OpenWeatherMap
+            self.weather_payload = OPENWEATHER_FOG
+            self.seconds = 1201
+            refreshed = client.get("/api/visit-context/lembah-ranu?section=weather").json()
+            self.assertEqual(len([u for u in self.calls if u.host == "api.openweathermap.org"]), 2)
+            self.assertEqual(refreshed["weather"]["weather_code"], 741)
+            self.assertTrue(any("kabut tebal" in w.lower() for w in refreshed["warnings"]))
+
+    def test_openweather_timeout_falls_back_safely(self):
+        self.weather_unavailable = True
+        app = create_app(
+            transport=httpx2.MockTransport(self.respond),
+            clock=lambda: self.seconds,
+            weather_api_key="free-tier-key",
+            weather_cache_ttl=1200,
+            now=lambda: self.current_time,
+        )
+        with TestClient(app) as client:
+            response = client.get("/api/visit-context/gedung-merdeka?section=weather")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(data["weather"]["source"], "fallback")
+            self.assertEqual(data["weather"]["temperature_c"], 26.0)
+
+    def test_crowd_level_weekend_vs_weekday_logic(self):
+        # Sabtu, 10:00 WIB (weekend peak)
+        sat_morning = datetime(2026, 12, 12, 10, 0, tzinfo=WIB)
+        self.assertEqual(estimate_crowd_level("nature", sat_morning), "very_high")
+        self.assertEqual(estimate_crowd_level("cultural", sat_morning), "very_high")
+
+        # Minggu, 16:00 WIB (weekend afternoon)
+        sun_afternoon = datetime(2026, 12, 13, 16, 0, tzinfo=WIB)
+        self.assertEqual(estimate_crowd_level("nature", sun_afternoon), "high")
+        self.assertEqual(estimate_crowd_level("cultural", sun_afternoon), "high")
+
+        # Selasa, 11:00 WIB (weekday midday)
+        tue_midday = datetime(2026, 12, 8, 11, 0, tzinfo=WIB)
+        self.assertEqual(estimate_crowd_level("nature", tue_midday), "moderate")
+        self.assertEqual(estimate_crowd_level("cultural", tue_midday), "high")
+
+        # Selasa, 07:00 WIB (weekday early morning)
+        tue_early = datetime(2026, 12, 8, 7, 0, tzinfo=WIB)
+        self.assertEqual(estimate_crowd_level("nature", tue_early), "low")
+        self.assertEqual(estimate_crowd_level("cultural", tue_early), "low")
+
+        # Pastikan peringatan keramaian + saran waktu terbaik muncul saat akhir pekan
+        self.current_time = sat_morning
+        weekend_resp = self.client.get("/api/visit-context/lembah-ranu?section=weather").json()
+        self.assertEqual(weekend_resp["crowd_level"], "very_high")
+        self.assertTrue(any("keramaian" in w.lower() for w in weekend_resp["warnings"]))
+        self.assertTrue(weekend_resp["best_visit_time"])
+
+    def test_catalog_destinations_bandung_and_non_bandung(self):
+        savoy = self.client.get("/api/visit-context/hotel-savoy-homann")
+        self.assertEqual(savoy.status_code, 200)
+        savoy_data = savoy.json()
+        self.assertIn("hazards", savoy_data)
+        self.assertIn("facilities", savoy_data)
+        self.assertIn("weather", savoy_data)
+        self.assertIn("crowd_level", savoy_data)
+
+        self.calls.clear()
+        kawah = self.client.get("/api/visit-context/kawah-putih")
+        self.assertEqual(kawah.status_code, 200)
+        kawah_data = kawah.json()
+        self.assertNotIn("hazards", kawah_data)
+        self.assertNotIn("facilities", kawah_data)
+        self.assertIn("weather", kawah_data)
+        self.assertIn("crowd_level", kawah_data)
+        self.assertEqual(self.calls, [])
+
+        borobudur = self.client.get("/api/visit-context/candi-borobudur")
+        self.assertEqual(borobudur.status_code, 200)
+        self.assertIn("weather", borobudur.json())
+        self.assertEqual(self.client.get("/api/visit-context/candi-borobudur?section=hazards").status_code, 404)

@@ -43,5 +43,22 @@ services:
     cpus: 0.25
     restart: unless-stopped
 
+  integration-service:
+    build: ./integration-service
+    profiles: ["integration"]
+    environment:
+      OPENWEATHER_API_KEY: "${OPENWEATHER_API_KEY:-}"
+      WEATHER_CACHE_TTL: "${WEATHER_CACHE_TTL:-1200}"
+    ports:
+      - "${JEJAK_INTEGRATION_BIND:-127.0.0.1}:${JEJAK_INTEGRATION_PORT:-18085}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    mem_limit: 128m
+    cpus: 0.5
+    restart: unless-stopped
+
 volumes:
   catalog-data:

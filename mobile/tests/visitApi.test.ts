@@ -2,6 +2,17 @@ import { getVisitContext } from '../src/visitApi';
 
 describe('visit context API', () => {
   const context = { scope: 'Skenario demo Kota Bandung', demo: true };
+  const sampleWeather = {
+    temperature_c: 21.5,
+    feels_like_c: 21.0,
+    humidity: 80,
+    condition: 'Rain',
+    description: 'hujan sedang',
+    icon: '10d',
+    weather_code: 501,
+    wind_speed_ms: 3.4,
+    source: 'openweathermap' as const,
+  };
   const signal = new AbortController().signal;
 
   afterEach(() => jest.restoreAllMocks());
@@ -41,6 +52,57 @@ describe('visit context API', () => {
     );
   });
 
+  it('accepts a full response with weather, crowd level, and warnings', async () => {
+    const result = {
+      ...context,
+      hazards: { status: 'empty', items: [] },
+      facilities: { status: 'ready', items: [] },
+      weather: sampleWeather,
+      crowd_level: 'high',
+      best_visit_time: 'Hari kerja pukul 06.30–09.00 WIB.',
+      warnings: ['Terpantau hujan di sekitar destinasi.'],
+    };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true, json: async () => result,
+    } as Response);
+
+    await expect(getVisitContext('lembah-ranu', signal)).resolves.toEqual(result);
+  });
+
+  it('accepts a weather section response', async () => {
+    const result = {
+      ...context,
+      weather: sampleWeather,
+      crowd_level: 'moderate',
+      warnings: [],
+    };
+    const request = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true, json: async () => result,
+    } as Response);
+
+    await expect(getVisitContext('lembah-ranu', signal, 'weather')).resolves.toEqual(result);
+    expect(request).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/visit-context\/lembah-ranu\?section=weather$/),
+      expect.objectContaining({ signal }),
+    );
+  });
+
+  it('accepts a non-Bandung full response with weather and crowd but without hazards/facilities', async () => {
+    const result = {
+      scope: 'Kawasan Kawah Putih, Rancabali, Kabupaten Bandung',
+      demo: false,
+      weather: sampleWeather,
+      crowd_level: 'moderate',
+      best_visit_time: 'Hari kerja pukul 06.30–09.00 WIB.',
+      warnings: [],
+    };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true, json: async () => result,
+    } as Response);
+
+    await expect(getVisitContext('kawah-putih', signal)).resolves.toEqual(result);
+  });
+
   it('rejects a full response with a malformed facilities feed', async () => {
     const result = {
       ...context,
@@ -51,6 +113,28 @@ describe('visit context API', () => {
       ok: true, json: async () => result,
     } as Response);
 
+    await expect(getVisitContext('lembah-ranu', signal)).rejects.toThrow('Format konteks kunjungan');
+  });
+
+  it('rejects a response with an invalid crowd level or malformed weather', async () => {
+    const badCrowd = {
+      ...context,
+      hazards: { status: 'empty', items: [] },
+      crowd_level: 'extreme',
+    };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true, json: async () => badCrowd,
+    } as Response);
+    await expect(getVisitContext('lembah-ranu', signal)).rejects.toThrow('Format konteks kunjungan');
+
+    const badWeather = {
+      ...context,
+      hazards: { status: 'empty', items: [] },
+      weather: { temperature_c: 'panas' },
+    };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true, json: async () => badWeather,
+    } as Response);
     await expect(getVisitContext('lembah-ranu', signal)).rejects.toThrow('Format konteks kunjungan');
   });
 });
