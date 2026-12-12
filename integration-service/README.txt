@@ -48,8 +48,8 @@ facilities dalam JSON. Query section=hazards atau section=facilities
 hanya meminta bagian yang dipilih untuk mencoba ulang satu kartu.
 Gedung Merdeka memakai demo=false dengan koordinat situs -6.921217,
 107.609178 dan radius garis lurus 5 km untuk kedua sumber. Tampilkan
-maksimal tiga fasilitas terdekat dari hasil mitra. Lembah Ranu masih
-melayani skenario fiktif dengan demo=true. Destinasi lain mengembalikan 404.
+maksimal tiga fasilitas terdekat dari hasil mitra. ID destinasi di luar
+cakupan layanan mengembalikan 404.
 
 Lululala / LintasSiaga
     https://lululala.stei.fun/api/hazards
@@ -65,8 +65,8 @@ Jinpachi / SetaraSehat
 
 Kedua panggilan untuk Gedung Merdeka memakai bbox
 107.5638,-6.9662,107.6545,-6.8762, dengan urutan min_lon,min_lat,max_lon,max_lat.
-Hasil di luar radius 5 km disaring setelah respons diterima. Lembah Ranu
-memakai bbox demo 107.55,-6.97,107.70,-6.85. Cache terpisah per destinasi.
+Hasil di luar radius 5 km disaring setelah respons diterima. Cache
+terpisah per destinasi.
 Dokumentasi LintasSiaga menyebut kuota
 10 permintaan per detik per IP dengan burst 20 untuk endpoint publiknya.
 Kuota Jinpachi masih perlu dikonfirmasi ke kelompok penyedia.

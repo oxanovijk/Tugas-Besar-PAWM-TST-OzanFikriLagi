@@ -191,10 +191,6 @@ const itineraryByDestination = new Map<string, Itinerary>(itineraries.flatMap((i
   itinerary.dayTrip.stops.flatMap((stop) => 'destinationId' in stop ? [[stop.destinationId, itinerary] as const] : []),
 ));
 
-export function showsItinerary(destinationId: string) {
-  return destinationId !== 'lembah-ranu' && destinationId !== 'padepokan-sora';
-}
-
 export function getItinerary(destinationId: string) {
   return itineraryByDestination.get(destinationId);
 }

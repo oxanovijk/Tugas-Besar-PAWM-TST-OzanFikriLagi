@@ -1,10 +1,11 @@
 from datetime import datetime
 from unittest import TestCase
+from unittest.mock import patch
 
 import httpx2
 from fastapi.testclient import TestClient
 
-from visit_api import WIB, create_app, estimate_crowd_level
+from visit_api import VISIT_AREAS, WIB, VisitArea, create_app, estimate_crowd_level
 
 
 HAZARD = {
@@ -44,6 +45,10 @@ OPENWEATHER_FOG = {
 
 class VisitContextTests(TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(VISIT_AREAS, {
+            "area-uji": VisitArea("Area uji Kota Bandung", -6.9, 107.6, "107.55,-6.97,107.70,-6.85",
+                                  destination_type="nature", demo=True),
+        }))
         self.seconds = 0
         self.unavailable = False
         self.facilities_unavailable = False
@@ -81,7 +86,7 @@ class VisitContextTests(TestCase):
         self.client = self.enterContext(TestClient(app))
 
     def test_demo_context_includes_both_public_feeds(self):
-        response = self.client.get("/api/visit-context/lembah-ranu")
+        response = self.client.get("/api/visit-context/area-uji")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(data["demo"])
@@ -104,7 +109,7 @@ class VisitContextTests(TestCase):
         )
 
     def test_old_empty_feed_is_unavailable_during_timeout(self):
-        path = "/api/visit-context/lembah-ranu?section=hazards"
+        path = "/api/visit-context/area-uji?section=hazards"
         self.client.get(path)
         self.seconds = 61
         self.unavailable = True
@@ -137,7 +142,7 @@ class VisitContextTests(TestCase):
         )
 
     def test_gedung_merdeka_section_retry_keeps_the_demo_cache_separate(self):
-        demo_path = "/api/visit-context/lembah-ranu?section=facilities"
+        demo_path = "/api/visit-context/area-uji?section=facilities"
         self.client.get(demo_path)
         self.facilities = [{**FACILITY, "id": "new-facility", "latitude": -6.921217, "longitude": 107.609178}]
 
@@ -152,39 +157,41 @@ class VisitContextTests(TestCase):
 
     def test_road_cache_uses_stale_items_briefly(self):
         self.hazards = [HAZARD]
-        self.client.get("/api/visit-context/lembah-ranu")
+        self.client.get("/api/visit-context/area-uji")
         self.seconds = 61
         self.unavailable = True
-        response = self.client.get("/api/visit-context/lembah-ranu?section=hazards")
+        response = self.client.get("/api/visit-context/area-uji?section=hazards")
         self.assertEqual(response.json()["hazards"]["status"], "stale")
         self.assertEqual(self.calls[-1].path, "/api/hazards")
         self.seconds = 301
-        response = self.client.get("/api/visit-context/lembah-ranu?section=hazards")
+        response = self.client.get("/api/visit-context/area-uji?section=hazards")
         self.assertEqual(response.json()["hazards"]["status"], "unavailable")
 
     def test_unmapped_destination_does_not_call_upstream(self):
-        self.assertEqual(self.client.get("/api/visit-context/padepokan-sora").status_code, 404)
+        for destination in ("lembah-ranu", "padepokan-sora", "tidak-ada"):
+            with self.subTest(destination=destination):
+                self.assertEqual(self.client.get("/api/visit-context/" + destination).status_code, 404)
         self.assertEqual(self.calls, [])
 
     def test_road_feed_pauses_briefly_after_an_outage(self):
         self.unavailable = True
-        first = self.client.get("/api/visit-context/lembah-ranu?section=hazards").json()
+        first = self.client.get("/api/visit-context/area-uji?section=hazards").json()
         self.assertEqual(first["hazards"]["status"], "unavailable")
         self.seconds = 1
-        second = self.client.get("/api/visit-context/lembah-ranu?section=hazards").json()
+        second = self.client.get("/api/visit-context/area-uji?section=hazards").json()
         self.assertEqual(second["hazards"]["status"], "unavailable")
         self.assertEqual(len(self.calls), 1)
 
         self.unavailable = False
         self.hazards = [HAZARD]
         self.seconds = 6
-        recovered = self.client.get("/api/visit-context/lembah-ranu?section=hazards").json()
+        recovered = self.client.get("/api/visit-context/area-uji?section=hazards").json()
         self.assertEqual(recovered["hazards"]["status"], "ready")
 
     def test_road_cache_drops_incidents_outside_the_demo_bbox(self):
         outside = {**HAZARD, "id": 3, "lat": -7.2}
         self.hazards = [outside, HAZARD]
-        response = self.client.get("/api/visit-context/lembah-ranu?section=hazards")
+        response = self.client.get("/api/visit-context/area-uji?section=hazards")
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item["id"] for item in response.json()["hazards"]["items"]], [2])
 
@@ -195,7 +202,7 @@ class VisitContextTests(TestCase):
         outside = {**FACILITY, "id": "outside", "latitude": -6.84999, "longitude": 107.6}
         self.facilities = [farthest, FACILITY, outside, nearby, farther]
 
-        response = self.client.get("/api/visit-context/lembah-ranu?section=facilities")
+        response = self.client.get("/api/visit-context/area-uji?section=facilities")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertNotIn("hazards", data)
@@ -208,12 +215,12 @@ class VisitContextTests(TestCase):
         self.hazards = [HAZARD]
         self.facilities_unavailable = True
 
-        data = self.client.get("/api/visit-context/lembah-ranu").json()
+        data = self.client.get("/api/visit-context/area-uji").json()
         self.assertEqual(data["hazards"]["status"], "ready")
         self.assertEqual(data["facilities"]["status"], "unavailable")
 
     def test_facilities_cache_uses_stale_data_for_up_to_an_hour(self):
-        path = "/api/visit-context/lembah-ranu?section=facilities"
+        path = "/api/visit-context/area-uji?section=facilities"
         self.assertEqual(self.client.get(path).status_code, 200)
         self.facilities_unavailable = True
         self.seconds = 899
@@ -232,7 +239,7 @@ class VisitContextTests(TestCase):
             now=lambda: self.current_time,
         )
         with TestClient(app) as client:
-            first = client.get("/api/visit-context/lembah-ranu?section=weather")
+            first = client.get("/api/visit-context/area-uji?section=weather")
             self.assertEqual(first.status_code, 200)
             data = first.json()
             self.assertNotIn("hazards", data)
@@ -254,13 +261,13 @@ class VisitContextTests(TestCase):
 
             # Dalam TTL 20 menit, harus menggunakan cache in-memory
             self.seconds = 600
-            client.get("/api/visit-context/lembah-ranu?section=weather")
+            client.get("/api/visit-context/area-uji?section=weather")
             self.assertEqual(len([u for u in self.calls if u.host == "api.openweathermap.org"]), 1)
 
             # Lewat TTL 20 menit, ambil ulang dari OpenWeatherMap
             self.weather_payload = OPENWEATHER_FOG
             self.seconds = 1201
-            refreshed = client.get("/api/visit-context/lembah-ranu?section=weather").json()
+            refreshed = client.get("/api/visit-context/area-uji?section=weather").json()
             self.assertEqual(len([u for u in self.calls if u.host == "api.openweathermap.org"]), 2)
             self.assertEqual(refreshed["weather"]["weather_code"], 741)
             self.assertTrue(any("kabut tebal" in w.lower() for w in refreshed["warnings"]))
@@ -304,7 +311,7 @@ class VisitContextTests(TestCase):
 
         # Pastikan peringatan keramaian + saran waktu terbaik muncul saat akhir pekan
         self.current_time = sat_morning
-        weekend_resp = self.client.get("/api/visit-context/lembah-ranu?section=weather").json()
+        weekend_resp = self.client.get("/api/visit-context/area-uji?section=weather").json()
         self.assertEqual(weekend_resp["crowd_level"], "very_high")
         self.assertTrue(any("keramaian" in w.lower() for w in weekend_resp["warnings"]))
         self.assertTrue(weekend_resp["best_visit_time"])

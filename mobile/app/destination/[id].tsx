@@ -5,8 +5,8 @@ import { Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 're
 import type { DestinationDetail } from '../../src/ApiService';
 import { catalog } from '../../src/catalog';
 import { DestinationBookmark } from '../../src/DestinationBookmark';
+import { getDestinationLocation } from '../../src/destinationLocations';
 import { getDestinationPhoto } from '../../src/destinationPhotos';
-import { showsItinerary } from '../../src/itineraries';
 import { ChoiceButton, ItinerarySection } from '../../src/ItinerarySection';
 import { BackButton, color, font, Icon, LoadError, Loading, Page, StoryRow, textStyle } from '../../src/ui';
 import { useResource } from '../../src/useResource';
@@ -56,6 +56,7 @@ function DestinationHero({ destination, wide }: { destination: DestinationDetail
 
 function DestinationOverview({ destination, wide }: { destination: DestinationDetail; wide: boolean }) {
   const router = useRouter();
+  const location = getDestinationLocation(destination.id);
   return (
     <View style={styles.overview}>
       <View style={[styles.overviewGroups, wide && styles.wideOverviewGroups]}>
@@ -65,16 +66,16 @@ function DestinationOverview({ destination, wide }: { destination: DestinationDe
         </View>
         <View style={[styles.visit, wide && styles.wideVisit]}>
           <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 2 } })} style={styles.visitHeading}>Informasi kunjungan</Text>
-          <Text style={textStyle.body}>{destination.visit_information}</Text>
-          <View style={styles.coordinates}>
+          <View style={styles.address}>
             <Icon name="map-pin" size={17} />
-            <View style={styles.coordinateCopy}>
-              <Text style={styles.coordinateLabel}>Koordinat</Text>
-              <Text style={textStyle.supporting}>
-                {destination.latitude.toFixed(4) + ', ' + destination.longitude.toFixed(4)}
+            <View style={styles.addressCopy}>
+              <Text style={styles.addressLabel}>Alamat</Text>
+              <Text selectable style={textStyle.body}>
+                {location?.address ?? 'Alamat lengkap belum tersedia.'}
               </Text>
             </View>
           </View>
+          <Text style={[textStyle.supporting, styles.visitNote]}>{location?.visitNote ?? destination.visit_information}</Text>
         </View>
       </View>
       <View style={styles.stories}>
@@ -97,8 +98,7 @@ export default function DestinationScreen() {
   const load = useCallback((signal: AbortSignal) => catalog.getDestination(id, signal), [id]);
   const { state, retry } = useResource(load);
   const goBack = () => router.canGoBack() ? router.back() : router.replace('/');
-  const canShowItinerary = showsItinerary(id);
-  const active = lihat === 'kondisi' || (lihat === 'itinerary' && canShowItinerary) ? lihat : 'ringkasan';
+  const active = lihat === 'kondisi' || lihat === 'itinerary' ? lihat : 'ringkasan';
 
   return (
     <Page bottomSafe wide={wide}>
@@ -109,7 +109,7 @@ export default function DestinationScreen() {
         <>
           <DestinationHero destination={state.data} wide={wide} />
           <View {...Platform.select({ web: { role: 'group', 'aria-label': 'Bagian destinasi' } })} style={styles.navigation}>
-            {sections.filter(({ key }) => key !== 'itinerary' || canShowItinerary).map(({ key, label }) => (
+            {sections.map(({ key, label }) => (
               <ChoiceButton key={key} label={label} selected={active === key} onPress={() => router.setParams({ lihat: key })} variant="page" />
             ))}
           </View>
@@ -153,8 +153,9 @@ const styles = StyleSheet.create({
   visit: { gap: 8, padding: 16, borderRadius: 8, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface },
   wideVisit: { width: '40%' },
   visitHeading: { color: color.ink, fontFamily: font.display, fontSize: 27 },
-  coordinates: { marginTop: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line, flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  coordinateCopy: { flex: 1 },
-  coordinateLabel: { ...textStyle.label, fontSize: 14 },
+  address: { marginTop: 4, flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  addressCopy: { flex: 1, minWidth: 0, gap: 3 },
+  addressLabel: { ...textStyle.label, fontSize: 14 },
+  visitNote: { marginTop: 3, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.line },
   stories: { gap: 4, paddingTop: 17, borderTopWidth: 1, borderTopColor: color.line },
 });

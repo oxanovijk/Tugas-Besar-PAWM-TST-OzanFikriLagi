@@ -31,7 +31,7 @@
      - [`PUT /api/me/favorites/{destination_id}`](#put-apimefavoritesdestination_id)
      - [`DELETE /api/me/favorites/{destination_id}`](#delete-apimefavoritesdestination_id)
 7. [HTTP Status Codes & Error Handling](#7-http-status-codes--error-handling)
-8. [Demo Seed Data Reference](#8-demo-seed-data-reference)
+8. [Published Catalog](#8-published-catalog)
 9. [Account Provisioning & Local Setup](#9-account-provisioning--local-setup)
 
 ---
@@ -133,7 +133,7 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
 ### `DestinationSummary`
 | Field | Type | Description |
 | --- | --- | --- |
-| `id` | `string` | Unique slug identifier (e.g., `"lembah-ranu"`) |
+| `id` | `string` | Unique slug identifier (e.g., `"gedung-merdeka"`) |
 | `name` | `string` | Display name of the destination |
 | `region` | `string` | Region / locality name |
 | `category` | `string` | Destination category (e.g., `"Alam"`, `"Budaya"`) |
@@ -142,7 +142,7 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
 ### `StorySummary`
 | Field | Type | Description |
 | --- | --- | --- |
-| `id` | `string` | Unique slug identifier (e.g., `"tradisi-lentera"`) |
+| `id` | `string` | Unique slug identifier (e.g., `"langkah-bersejarah"`) |
 | `title` | `string` | Title of the cultural story |
 | `category` | `string` | Story category (e.g., `"Tradisi"`) |
 
@@ -261,11 +261,11 @@ All provided filters are combined with logical `AND`. Results are sorted by `nam
   ```json
   [
     {
-      "id": "lembah-ranu",
-      "name": "Lembah Ranu",
-      "region": "Lirang",
-      "category": "Alam",
-      "description": "Destinasi rekaan untuk uji penelusuran lembah dan cerita budaya."
+      "id": "gedung-merdeka",
+      "name": "Gedung Merdeka",
+      "region": "Jawa Barat",
+      "category": "Budaya",
+      "description": "Tempat pembukaan Konferensi Asia Afrika 1955. Museum Konperensi Asia Afrika di gedung ini menyimpan dokumentasi konferensi dan diorama pembukaannya."
     }
   ]
   ```
@@ -277,10 +277,10 @@ All provided filters are combined with logical `AND`. Results are sorted by `nam
 curl -fsS http://127.0.0.1:8080/api/destinations
 
 # Search by related story title
-curl -fsS 'http://127.0.0.1:8080/api/destinations?q=lentera'
+curl -fsS 'http://127.0.0.1:8080/api/destinations?q=langkah%20bersejarah'
 
 # Combine filters
-curl -fsS 'http://127.0.0.1:8080/api/destinations?q=ranu&region=lirang&category=alam'
+curl -fsS 'http://127.0.0.1:8080/api/destinations?q=langkah%20bersejarah&region=Jawa%20Barat&category=Budaya'
 ```
 
 ---
@@ -293,25 +293,25 @@ Returns full details of a single published destination, including coordinates, v
 **Path Parameters:**
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `destination_id` | `string` | Yes | Destination slug ID (e.g., `lembah-ranu`) |
+| `destination_id` | `string` | Yes | Destination slug ID (e.g., `gedung-merdeka`) |
 
 **Responses:**
 - **`200 OK`** — `DestinationDetail`
   ```json
   {
-    "id": "lembah-ranu",
-    "name": "Lembah Ranu",
-    "region": "Lirang",
-    "category": "Alam",
-    "description": "Destinasi rekaan untuk uji penelusuran lembah dan cerita budaya.",
-    "latitude": -6.9,
-    "longitude": 107.6,
-    "visit_information": "Informasi kunjungan contoh.",
+    "id": "gedung-merdeka",
+    "name": "Gedung Merdeka",
+    "region": "Jawa Barat",
+    "category": "Budaya",
+    "description": "Tempat pembukaan Konferensi Asia Afrika 1955. Museum Konperensi Asia Afrika di gedung ini menyimpan dokumentasi konferensi dan diorama pembukaannya.",
+    "latitude": -6.921217,
+    "longitude": 107.609178,
+    "visit_information": "Jalan Asia Afrika No. 65, Braga, Kecamatan Sumur Bandung, Kota Bandung. Lihat jadwal dan reservasi melalui Museum Konperensi Asia Afrika.",
     "stories": [
       {
-        "id": "tradisi-lentera",
-        "title": "Tradisi Lentera",
-        "category": "Tradisi"
+        "id": "langkah-bersejarah",
+        "title": "Langkah Bersejarah di Jalan Asia Afrika",
+        "category": "Sejarah"
       }
     ]
   }
@@ -325,7 +325,7 @@ Returns full details of a single published destination, including coordinates, v
 
 **Example:**
 ```bash
-curl -fsS http://127.0.0.1:8080/api/destinations/lembah-ranu
+curl -fsS http://127.0.0.1:8080/api/destinations/gedung-merdeka
 ```
 
 ---
@@ -338,31 +338,31 @@ Returns full details of a single published cultural story, including its narrati
 **Path Parameters:**
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `story_id` | `string` | Yes | Cultural story slug ID (e.g., `tradisi-lentera`) |
+| `story_id` | `string` | Yes | Cultural story slug ID (e.g., `langkah-bersejarah`) |
 
 **Responses:**
 - **`200 OK`** — `StoryDetail`
   ```json
   {
-    "id": "tradisi-lentera",
-    "title": "Tradisi Lentera",
-    "category": "Tradisi",
-    "narrative": "Dalam cerita rekaan ini, warga lembah dan padepokan menyalakan lentera bersama.",
-    "source": "Konten fiktif untuk uji API JejakNusantara.",
+    "id": "langkah-bersejarah",
+    "title": "Langkah Bersejarah di Jalan Asia Afrika",
+    "category": "Sejarah",
+    "narrative": "Pada pagi 18 April 1955, delegasi berjalan dari Hotel Homann dan Hotel Preanger menuju Gedung Merdeka untuk menghadiri pembukaan Konferensi Asia Afrika. Warga Bandung menyambut mereka di sepanjang Jalan Asia Afrika. Perjalanan itu kemudian dikenal sebagai Langkah Bersejarah. Pada 24 April 2015, peringatan 60 tahun konferensi membuka rangkaian acara di Bandung dengan napak tilas dari Savoy Homann ke Gedung Merdeka.",
+    "source": "Museum Konperensi Asia Afrika, Kementerian Luar Negeri — KAA 1955 dan peringatan 2015\nhttps://mkaa.kemlu.go.id/halaman/KAA-1955\nhttps://mkaa.kemlu.go.id/halaman/KTT-AA-2015",
     "destinations": [
       {
-        "id": "lembah-ranu",
-        "name": "Lembah Ranu",
-        "region": "Lirang",
-        "category": "Alam",
-        "description": "Destinasi rekaan untuk uji penelusuran lembah dan cerita budaya."
+        "id": "gedung-merdeka",
+        "name": "Gedung Merdeka",
+        "region": "Jawa Barat",
+        "category": "Budaya",
+        "description": "Tempat pembukaan Konferensi Asia Afrika 1955. Museum Konperensi Asia Afrika di gedung ini menyimpan dokumentasi konferensi dan diorama pembukaannya."
       },
       {
-        "id": "padepokan-sora",
-        "name": "Padepokan Sora",
-        "region": "Lirang",
+        "id": "hotel-savoy-homann",
+        "name": "Hotel Savoy Homann",
+        "region": "Jawa Barat",
         "category": "Budaya",
-        "description": "Destinasi rekaan untuk uji keterkaitan tradisi dengan beberapa tempat."
+        "description": "Hotel bersejarah yang menampung peserta Konferensi Asia Afrika 1955. Sebagian delegasi berjalan dari sini menuju Gedung Merdeka untuk menghadiri pembukaan."
       }
     ]
   }
@@ -376,7 +376,7 @@ Returns full details of a single published cultural story, including its narrati
 
 **Example:**
 ```bash
-curl -fsS http://127.0.0.1:8080/api/cultural-stories/tradisi-lentera
+curl -fsS http://127.0.0.1:8080/api/cultural-stories/langkah-bersejarah
 ```
 
 ---
@@ -514,11 +514,11 @@ Returns the authenticated user's saved **published** destinations, ordered by `n
   ```json
   [
     {
-      "id": "lembah-ranu",
-      "name": "Lembah Ranu",
-      "region": "Lirang",
-      "category": "Alam",
-      "description": "Destinasi rekaan untuk uji penelusuran lembah dan cerita budaya."
+      "id": "gedung-merdeka",
+      "name": "Gedung Merdeka",
+      "region": "Jawa Barat",
+      "category": "Budaya",
+      "description": "Tempat pembukaan Konferensi Asia Afrika 1955. Museum Konperensi Asia Afrika di gedung ini menyimpan dokumentasi konferensi dan diorama pembukaannya."
     }
   ]
   ```
@@ -565,7 +565,7 @@ Adds a published destination to the authenticated user's favorites. This operati
 
 **Example:**
 ```bash
-curl -i -X PUT http://127.0.0.1:8080/api/me/favorites/lembah-ranu \
+curl -i -X PUT http://127.0.0.1:8080/api/me/favorites/gedung-merdeka \
   -H "Authorization: Bearer <access_token>"
 ```
 
@@ -593,7 +593,7 @@ Removes a destination from the authenticated user's favorites. This operation is
 
 **Example:**
 ```bash
-curl -i -X DELETE http://127.0.0.1:8080/api/me/favorites/lembah-ranu \
+curl -i -X DELETE http://127.0.0.1:8080/api/me/favorites/gedung-merdeka \
   -H "Authorization: Bearer <access_token>"
 ```
 
@@ -637,37 +637,19 @@ Catalog validation errors return FastAPI's standard validation array. The follow
 
 ---
 
-## 8. Demo Seed Data Reference
+## 8. Published Catalog
 
-Running `python -m jejaknusantara.seed_demo` populates the following fictional records (idempotent; safe to re-run):
-
-### Destinations
-| `id` | `name` | `region` | `category` | `status` | Publicly Visible? |
-| --- | --- | --- | --- | --- | --- |
-| `lembah-ranu` | Lembah Ranu | Lirang | Alam | `published` | Yes |
-| `padepokan-sora` | Padepokan Sora | Lirang | Budaya | `published` | Yes |
-| `situs-temu` | Situs Temu | Lirang | Budaya | `draft` | No (`404`) |
-
-### Cultural Stories
-| `id` | `title` | `category` | `status` | Publicly Visible? |
-| --- | --- | --- | --- | --- |
-| `tradisi-lentera` | Tradisi Lentera | Tradisi | `published` | Yes |
-| `kidung-senja` | Kidung Senja | Cerita lokal | `draft` | No (`404`) |
-
-### Relationships (`destination_stories`)
-- `lembah-ranu` ↔ `tradisi-lentera` *(visible)*
-- `padepokan-sora` ↔ `tradisi-lentera` *(visible)*
-- `situs-temu` ↔ `tradisi-lentera` *(hidden — destination is draft)*
-- `lembah-ranu` ↔ `kidung-senja` *(hidden — story is draft)*
+The publication commands load ten nature destinations and eight cultural destinations. Destinations and stories with status `draft` are omitted from lists and return `404` on their detail endpoints.
 
 ---
 
 ## 9. Account Provisioning & Local Setup
 
-### Seed Demo Data (Docker Compose)
+### Publish the Catalog (Docker Compose)
 ```bash
 docker compose up -d --build --wait
-docker compose exec -T core-service python -m jejaknusantara.seed_demo
+docker compose exec -T core-service python -m jejaknusantara.publish_cultural_catalog
+docker compose exec -T core-service python -m jejaknusantara.publish_nature_catalog
 ```
 
 ### Create a Test User Account (Interactive Terminal Required)

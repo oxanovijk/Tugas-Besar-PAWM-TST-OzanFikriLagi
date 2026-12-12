@@ -44,10 +44,10 @@ describe('visit context API', () => {
       ok: true, json: async () => result,
     } as Response);
 
-    await expect(getVisitContext('lembah-ranu', signal, 'facilities'))
+    await expect(getVisitContext('area-uji', signal, 'facilities'))
       .resolves.toEqual(result);
     expect(request).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/visit-context\/lembah-ranu\?section=facilities$/),
+      expect.stringMatching(/\/api\/visit-context\/area-uji\?section=facilities$/),
       expect.objectContaining({ signal }),
     );
   });
@@ -66,7 +66,7 @@ describe('visit context API', () => {
       ok: true, json: async () => result,
     } as Response);
 
-    await expect(getVisitContext('lembah-ranu', signal)).resolves.toEqual(result);
+    await expect(getVisitContext('area-uji', signal)).resolves.toEqual(result);
   });
 
   it('accepts a weather section response', async () => {
@@ -80,9 +80,9 @@ describe('visit context API', () => {
       ok: true, json: async () => result,
     } as Response);
 
-    await expect(getVisitContext('lembah-ranu', signal, 'weather')).resolves.toEqual(result);
+    await expect(getVisitContext('area-uji', signal, 'weather')).resolves.toEqual(result);
     expect(request).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/visit-context\/lembah-ranu\?section=weather$/),
+      expect.stringMatching(/\/api\/visit-context\/area-uji\?section=weather$/),
       expect.objectContaining({ signal }),
     );
   });
@@ -113,7 +113,7 @@ describe('visit context API', () => {
       ok: true, json: async () => result,
     } as Response);
 
-    await expect(getVisitContext('lembah-ranu', signal)).rejects.toThrow('Format konteks kunjungan');
+    await expect(getVisitContext('area-uji', signal)).rejects.toThrow('Format konteks kunjungan');
   });
 
   it('rejects a response with an invalid crowd level or malformed weather', async () => {
@@ -125,7 +125,7 @@ describe('visit context API', () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true, json: async () => badCrowd,
     } as Response);
-    await expect(getVisitContext('lembah-ranu', signal)).rejects.toThrow('Format konteks kunjungan');
+    await expect(getVisitContext('area-uji', signal)).rejects.toThrow('Format konteks kunjungan');
 
     const badWeather = {
       ...context,
@@ -135,6 +135,6 @@ describe('visit context API', () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true, json: async () => badWeather,
     } as Response);
-    await expect(getVisitContext('lembah-ranu', signal)).rejects.toThrow('Format konteks kunjungan');
+    await expect(getVisitContext('area-uji', signal)).rejects.toThrow('Format konteks kunjungan');
   });
 });

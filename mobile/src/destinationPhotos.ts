@@ -10,7 +10,6 @@ type DestinationPhoto = {
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 const licenses = 'https://creativecommons.org/licenses/';
-const demoCredit = 'Ilustrasi AI · destinasi fiktif';
 
 const destinationPhotos = new Map<string, DestinationPhoto>([
   ['candi-borobudur', {
@@ -131,14 +130,6 @@ const destinationPhotos = new Map<string, DestinationPhoto>([
     url: commons + 'Air_terjun_Sri_Gethuk_Gunungkidul.jpg',
     license: 'CC BY-SA 3.0',
     licenseUrl: licenses + 'by-sa/3.0/',
-  }],
-  ['lembah-ranu', {
-    source: require('../assets/destinations/lembah-ranu.jpg'),
-    credit: demoCredit,
-  }],
-  ['padepokan-sora', {
-    source: require('../assets/destinations/padepokan-sora.jpg'),
-    credit: demoCredit,
   }],
 ]);
 

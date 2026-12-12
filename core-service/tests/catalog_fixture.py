@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from .database import connect, default_database_path, initialize
+from jejaknusantara.database import connect, initialize
 
 
-def seed_demo(path: Path) -> None:
+def seed_catalog_fixture(path: Path) -> None:
     initialize(path)
     with connect(path) as database:
         database.executemany("""
@@ -14,17 +14,17 @@ def seed_demo(path: Path) -> None:
             ON CONFLICT (id) DO NOTHING
         """, [
             (
-                "lembah-ranu", "Lembah Ranu", "Lirang", "Alam",
+                "bukit-uji", "Bukit Uji", "Wilayah Uji", "Alam",
                 "Destinasi rekaan untuk uji penelusuran lembah dan cerita budaya.",
                 -6.90, 107.60, "Informasi kunjungan contoh.", "published",
             ),
             (
-                "padepokan-sora", "Padepokan Sora", "Lirang", "Budaya",
+                "balai-uji", "Balai Uji", "Wilayah Uji", "Budaya",
                 "Destinasi rekaan untuk uji keterkaitan tradisi dengan beberapa tempat.",
                 -6.91, 107.61, "Informasi kunjungan contoh.", "published",
             ),
             (
-                "situs-temu", "Situs Temu", "Lirang", "Budaya",
+                "situs-temu", "Situs Temu", "Wilayah Uji", "Budaya",
                 "Destinasi rekaan berstatus draf untuk menguji penyaringan publik.",
                 -6.92, 107.62, "Informasi kunjungan contoh.", "draft",
             ),
@@ -35,7 +35,7 @@ def seed_demo(path: Path) -> None:
             ON CONFLICT (id) DO NOTHING
         """, [
             (
-                "tradisi-lentera", "Tradisi Lentera", "Tradisi",
+                "cerita-uji-lentera", "Tradisi Lentera", "Tradisi",
                 "Dalam cerita rekaan ini, warga lembah dan padepokan menyalakan lentera bersama.",
                 "Konten fiktif untuk uji API JejakNusantara.", "published",
             ),
@@ -50,13 +50,8 @@ def seed_demo(path: Path) -> None:
             VALUES (?, ?)
             ON CONFLICT (destination_id, story_id) DO NOTHING
         """, [
-            ("lembah-ranu", "tradisi-lentera"),
-            ("padepokan-sora", "tradisi-lentera"),
-            ("situs-temu", "tradisi-lentera"),
-            ("lembah-ranu", "kidung-senja"),
+            ("bukit-uji", "cerita-uji-lentera"),
+            ("balai-uji", "cerita-uji-lentera"),
+            ("situs-temu", "cerita-uji-lentera"),
+            ("bukit-uji", "kidung-senja"),
         ])
-
-
-if __name__ == "__main__":
-    seed_demo(default_database_path())
-    print("Data demo JejakNusantara tersedia.")

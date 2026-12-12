@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from jejaknusantara.api import create_app
 from jejaknusantara.database import connect
-from jejaknusantara.seed_demo import seed_demo
+from catalog_fixture import seed_catalog_fixture
 
 
 class PartnerKeyTest(TestCase):
@@ -52,7 +52,7 @@ class PartnerKeyTest(TestCase):
         self.assertEqual(row["key_hash"], sha256(key.encode()).hexdigest())
         self.assertNotIn(key, list(row))
 
-        seed_demo(self.database)
+        seed_catalog_fixture(self.database)
         url = "/api/partners/destinations"
         headers = {"X-API-Key": key}
         with TestClient(create_app(self.database)) as client:
@@ -61,12 +61,12 @@ class PartnerKeyTest(TestCase):
                 self.assertEqual(response.status_code, 401)
                 self.assertEqual(response.headers["cache-control"], "no-store")
 
-            filters = {"region": "lirang", "category": "alam"}
+            filters = {"region": "wilayah uji", "category": "alam"}
             partner = client.get(url, params=filters, headers=headers)
             public = client.get("/api/destinations", params=filters)
             self.assertEqual(partner.status_code, 200)
             self.assertEqual(partner.json(), public.json())
-            self.assertEqual([item["id"] for item in partner.json()], ["lembah-ranu"])
+            self.assertEqual([item["id"] for item in partner.json()], ["bukit-uji"])
             self.assertEqual(partner.headers["cache-control"], "no-store")
 
             self.assertEqual(self.command("revoke", "KELOMPOK-07").returncode, 0)

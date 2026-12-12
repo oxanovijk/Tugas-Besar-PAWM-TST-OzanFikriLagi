@@ -24,12 +24,12 @@ Hostname JejakNusantara untuk kelas K01 adalah [ozanfikrilagi.stei.fun](https://
 - `GET /api/me/favorites` menampilkan favorit akun. `PUT` dan `DELETE /api/me/favorites/{destination_id}` menambah atau menghapus favorit.
 - `GET /api/partners/destinations` menyediakan katalog terbit dan filter yang sama untuk kelompok mitra lewat header `X-API-Key`.
 
-Gunakan data fiktif yang dimasukkan dengan perintah seed untuk mencoba alur berikut.
+Terbitkan katalog lokal untuk mencoba alur berikut.
 
 ```bash
-curl -fsS 'http://127.0.0.1:8080/api/destinations?q=lentera'
-curl -fsS 'http://127.0.0.1:8080/api/destinations/lembah-ranu'
-curl -fsS 'http://127.0.0.1:8080/api/cultural-stories/tradisi-lentera'
+curl -fsS 'http://127.0.0.1:8080/api/destinations?q=langkah%20bersejarah'
+curl -fsS 'http://127.0.0.1:8080/api/destinations/gedung-merdeka'
+curl -fsS 'http://127.0.0.1:8080/api/cultural-stories/langkah-bersejarah'
 curl -fsS 'https://ozanfikrilagi.stei.fun/api/health'
 ```
 
@@ -48,7 +48,7 @@ docker compose exec core-service python -m jejaknusantara.partner_keys revoke na
 Perintah `revoke` digunakan saat akses berakhir atau perlu diganti. Setelah dicabut, buat key baru bila kelompok masih membutuhkan akses. Contoh request dari sisi mitra menggunakan variabel lokal yang sudah diisi dengan key yang diterima.
 
 ```bash
-curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
+curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=langkah%20bersejarah' \
   -H "X-API-Key: $JEJAK_PARTNER_API_KEY"
 ```
 
@@ -64,11 +64,10 @@ curl -fsS https://ozanfikrilagi.stei.fun/api/cultural-stories/langkah-bersejarah
 
 ## Menjalankan stack lokal
 
-Jalankan dari akar repo. Isi data fiktif dan buat akun hanya jika diperlukan pada lingkungan demo.
+Jalankan dari akar repo, lalu terbitkan katalog dengan perintah di bagian berikutnya.
 
 ```bash
 docker compose up -d --build --wait
-docker compose exec -T core-service python -m jejaknusantara.seed_demo
 curl -fsS http://127.0.0.1:8080/api/health
 docker compose exec core-service python -m jejaknusantara.create_user
 ```
@@ -82,7 +81,7 @@ docker compose exec -T core-service python -m jejaknusantara.publish_cultural_ca
 docker compose exec -T core-service python -m jejaknusantara.publish_nature_catalog
 ```
 
-Katalog budaya berisi delapan destinasi dan lima cerita. Katalog alam berisi sepuluh destinasi dan empat cerita yang menautkan Rancabali, Bandung Utara, Dieng, serta Gunungkidul. Menjalankan ulang perintah tidak membuat duplikat atau menimpa isi entri. Jika ID sudah dipakai oleh entri dengan isi berbeda, publikasi untuk katalog itu dibatalkan dalam satu transaksi. Perintah `seed_demo` disediakan untuk data uji fiktif di lingkungan pengembangan.
+Katalog budaya berisi delapan destinasi dan lima cerita. Katalog alam berisi sepuluh destinasi dan empat cerita yang menautkan Rancabali, Bandung Utara, Dieng, serta Gunungkidul. Menjalankan ulang perintah tidak membuat duplikat atau menimpa isi entri. Jika ID sudah dipakai oleh entri dengan isi berbeda, publikasi untuk katalog itu dibatalkan dalam satu transaksi.
 
 Koordinat candi di Kabupaten Magelang mengikuti [peta UNESCO](https://whc.unesco.org/en/list/592/maps). Koordinat Prambanan, Sewu, dan Kalasan mengikuti [Badan Informasi Geospasial](https://sinar.big.go.id/Pencarian/Detail/3899), [Registri Cagar Budaya](https://budaya.data.kemdikbud.go.id/cagarbudaya/objek/KB000346), dan [Jogja Cagar Budaya](https://jogjacagar.jogjaprov.go.id/detail/676/candi-kalasan). Koordinat Gedung Merdeka dan Hotel Savoy Homann mengikuti [Registri Cagar Budaya](https://budaya.data.kemdikbud.go.id/cagarbudaya/objek/KB000250) dan [Badan Informasi Geospasial](https://sinar.big.go.id/Pencarian/Detail/47624).
 
@@ -173,7 +172,7 @@ Catat timestamp, hasil checksum, dan hasil uji katalog, detail destinasi serta c
 
 ## Integrasi API mitra
 
-**Rencana Kunjungan** pada detail Gedung Merdeka memakai koordinat gedung yang sebenarnya. Layanan integrasi di luar STB mengambil titik rawan dan fasilitas kesehatan dalam radius 5 km. Jarak fasilitas dihitung dalam garis lurus. Lembah Ranu masih tersedia sebagai skenario fiktif untuk pengujian.
+**Rencana Kunjungan** pada detail Gedung Merdeka memakai koordinat gedung yang sebenarnya. Layanan integrasi di luar STB mengambil titik rawan dan fasilitas kesehatan dalam radius 5 km. Jarak fasilitas dihitung dalam garis lurus.
 
 APK memakai hostname HTTPS JejakNusantara untuk katalog, login, dan Rencana Kunjungan. Gateway mengarahkan permintaan Rencana Kunjungan ke host integrasi sesuai `JEJAK_INTEGRATION_UPSTREAM`. [Cara menjalankan dan uji kontrak](integration-service/README.txt)
 

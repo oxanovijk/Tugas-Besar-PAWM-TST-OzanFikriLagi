@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
@@ -10,14 +11,14 @@ from fastapi.testclient import TestClient
 from jejaknusantara.api import create_app
 from jejaknusantara.database import connect
 from jejaknusantara.partner_keys import create_key
-from jejaknusantara.seed_demo import seed_demo
+from catalog_fixture import seed_catalog_fixture
 
 
 class ApiTest(TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.database = Path(directory) / "test.sqlite3"
-        seed_demo(self.database)
+        seed_catalog_fixture(self.database)
         self.client = self.enterContext(TestClient(create_app(self.database)))
 
     def test_health_checks_the_database(self):
@@ -28,17 +29,17 @@ class ApiTest(TestCase):
     def test_filters_can_be_combined(self):
         response = self.client.get(
             "/api/destinations",
-            params={"q": " RANU ", "region": "lirang", "category": "alam"},
+            params={"q": " BUKIT ", "region": "wilayah uji", "category": "alam"},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([item["id"] for item in response.json()], ["lembah-ranu"])
+        self.assertEqual([item["id"] for item in response.json()], ["bukit-uji"])
 
     def test_search_matches_related_published_story_titles(self):
         response = self.client.get("/api/destinations", params={"q": "lentera"})
         self.assertEqual(response.status_code, 200)
         self.assertCountEqual(
             [item["id"] for item in response.json()],
-            ["lembah-ranu", "padepokan-sora"],
+            ["bukit-uji", "balai-uji"],
         )
 
     def test_search_treats_sql_wildcards_as_literal_text(self):
@@ -47,21 +48,21 @@ class ApiTest(TestCase):
         self.assertEqual(response.json(), [])
 
     def test_can_follow_a_story_to_a_second_destination(self):
-        destination = self.client.get("/api/destinations/lembah-ranu")
+        destination = self.client.get("/api/destinations/bukit-uji")
         self.assertEqual(destination.status_code, 200)
         self.assertIn("latitude", destination.json())
         self.assertIn("visit_information", destination.json())
         self.assertEqual(
             [story["id"] for story in destination.json()["stories"]],
-            ["tradisi-lentera"],
+            ["cerita-uji-lentera"],
         )
 
-        story = self.client.get("/api/cultural-stories/tradisi-lentera")
+        story = self.client.get("/api/cultural-stories/cerita-uji-lentera")
         self.assertEqual(story.status_code, 200)
         self.assertIn("source", story.json())
         self.assertCountEqual(
             [item["id"] for item in story.json()["destinations"]],
-            ["lembah-ranu", "padepokan-sora"],
+            ["bukit-uji", "balai-uji"],
         )
 
     def test_draft_records_are_hidden_from_list_detail_and_search(self):
@@ -69,7 +70,7 @@ class ApiTest(TestCase):
         self.assertEqual(destinations.status_code, 200)
         self.assertCountEqual(
             [item["id"] for item in destinations.json()],
-            ["lembah-ranu", "padepokan-sora"],
+            ["bukit-uji", "balai-uji"],
         )
 
         for path in (
@@ -126,13 +127,62 @@ class ApiTest(TestCase):
         self.assertNotIn("Access-Control-Allow-Origin", response.headers)
 
     def test_seed_can_be_run_again_without_duplicates(self):
-        seed_demo(self.database)
+        seed_catalog_fixture(self.database)
         response = self.client.get("/api/destinations")
         self.assertEqual(response.status_code, 200)
         self.assertCountEqual(
             [item["id"] for item in response.json()],
-            ["lembah-ranu", "padepokan-sora"],
+            ["bukit-uji", "balai-uji"],
         )
+
+    def add_legacy_demo_to_catalog(self):
+        with connect(self.database) as database:
+            database.executemany("""
+                INSERT INTO destinations (id, name, region, category, description, latitude, longitude, visit_information, status)
+                SELECT ?, ?, 'Lirang', category, description, latitude, longitude, visit_information, 'published'
+                FROM destinations WHERE id = ?
+            """, [("lembah-ranu", "Lembah Ranu", "bukit-uji"), ("padepokan-sora", "Padepokan Sora", "balai-uji")])
+            database.execute("""
+                INSERT INTO cultural_stories (id, title, category, narrative, source, status)
+                SELECT 'tradisi-lentera', title, category, narrative, source, status
+                FROM cultural_stories WHERE id = 'cerita-uji-lentera'
+            """)
+            database.executemany("""
+                INSERT INTO destination_stories (destination_id, story_id) VALUES (?, 'tradisi-lentera')
+            """, [("lembah-ranu",), ("padepokan-sora",), ("situs-temu",)])
+
+    def test_startup_retires_legacy_demo_for_catalog_story_and_bookmarks(self):
+        account = self.client.post("/api/auth/register", json={
+            "username": "uji-lama", "email": "uji-lama@example.test", "password": token_urlsafe(24),
+        })
+        self.assertEqual(account.status_code, 201)
+        auth_headers = {"Authorization": "Bearer " + account.json()["access_token"]}
+        partner_headers = {"X-API-Key": create_key(self.database, "mitra-uji")}
+        self.add_legacy_demo_to_catalog()
+        for destination in ("lembah-ranu", "padepokan-sora", "bukit-uji"):
+            self.assertEqual(self.client.put(f"/api/me/favorites/{destination}", headers=auth_headers).status_code, 204)
+
+        for _ in range(2):
+            with TestClient(create_app(self.database)) as client:
+                for destination in ("lembah-ranu", "padepokan-sora"):
+                    self.assertEqual(client.get(f"/api/destinations/{destination}").status_code, 404)
+                    self.assertEqual(client.put(f"/api/me/favorites/{destination}", headers=auth_headers).status_code, 404)
+                self.assertEqual(client.get("/api/cultural-stories/tradisi-lentera").status_code, 404)
+                self.assertEqual(client.get("/api/destinations", params={"q": "ranu"}).json(), [])
+                self.assertEqual(client.get("/api/partners/destinations", params={"region": "Lirang"},
+                                            headers=partner_headers).json(), [])
+                favorites = client.get("/api/me/favorites", headers=auth_headers).json()
+                self.assertEqual([item["id"] for item in favorites], ["bukit-uji"])
+
+    def test_retirement_preserves_a_story_with_another_published_destination(self):
+        self.add_legacy_demo_to_catalog()
+        with connect(self.database) as database:
+            database.execute("INSERT INTO destination_stories VALUES ('bukit-uji', 'tradisi-lentera')")
+
+        with TestClient(create_app(self.database)) as client:
+            story = client.get("/api/cultural-stories/tradisi-lentera")
+            self.assertEqual(story.status_code, 200)
+            self.assertEqual([item["id"] for item in story.json()["destinations"]], ["bukit-uji"])
 
     def publish_cultural_catalog(self):
         return self.run_publication("publish_cultural_catalog")
@@ -147,7 +197,7 @@ class ApiTest(TestCase):
 
     def test_publishing_adds_verified_catalog_and_preserves_existing_items(self):
         key = create_key(self.database, "mitra-uji")
-        original = self.client.get("/api/destinations/lembah-ranu").json()
+        original = self.client.get("/api/destinations/bukit-uji").json()
         for _ in range(2):
             result = self.publish_cultural_catalog()
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -156,7 +206,7 @@ class ApiTest(TestCase):
         self.assertCountEqual(
             [item["id"] for item in catalog],
             [
-                "lembah-ranu", "padepokan-sora", "candi-borobudur", "candi-mendut",
+                "bukit-uji", "balai-uji", "candi-borobudur", "candi-mendut",
                 "candi-pawon", "candi-prambanan", "candi-sewu", "candi-kalasan",
                 "gedung-merdeka", "hotel-savoy-homann",
             ],
@@ -171,7 +221,7 @@ class ApiTest(TestCase):
                 self.assertTrue(all(item["category"] == category for item in items))
                 filtered_ids.extend(item["id"] for item in items)
         self.assertCountEqual(filtered_ids, [item["id"] for item in catalog])
-        self.assertEqual(self.client.get("/api/destinations/lembah-ranu").json(), original)
+        self.assertEqual(self.client.get("/api/destinations/bukit-uji").json(), original)
         self.assertEqual(self.client.get("/api/destinations/situs-temu").status_code, 404)
 
         destination = self.client.get("/api/destinations/gedung-merdeka").json()
@@ -204,7 +254,7 @@ class ApiTest(TestCase):
         self.assertCountEqual(
             [item["id"] for item in nature],
             [
-                "lembah-ranu", "kawah-putih", "ranca-upas", "situ-patenggang", "tahura-djuanda",
+                "bukit-uji", "kawah-putih", "ranca-upas", "situ-patenggang", "tahura-djuanda",
                 "tebing-keraton", "telaga-warna-pengilon", "kawah-sikidang", "goa-pindul",
                 "sungai-oyo-bejiharjo", "air-terjun-sri-gethuk",
             ],
@@ -231,7 +281,7 @@ class ApiTest(TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("langkah-bersejarah", result.stderr)
         catalog = self.client.get("/api/destinations").json()
-        self.assertCountEqual([item["id"] for item in catalog], ["lembah-ranu", "padepokan-sora"])
+        self.assertCountEqual([item["id"] for item in catalog], ["bukit-uji", "balai-uji"])
         self.assertEqual(self.client.get(story_path).json(), original)
 
     def test_publication_rolls_back_for_an_existing_destination_with_different_content(self):
@@ -263,6 +313,6 @@ class ApiTest(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_search_phrase_does_not_join_unrelated_fields(self):
-        response = self.client.get("/api/destinations", params={"q": "ranu destinasi"})
+        response = self.client.get("/api/destinations", params={"q": "bukit destinasi"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])

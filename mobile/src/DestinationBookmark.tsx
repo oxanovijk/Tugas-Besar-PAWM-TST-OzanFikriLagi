@@ -9,7 +9,7 @@ import { color, font, Icon } from './ui';
 export function DestinationBookmark({ destination }: { destination: Destination }) {
   const router = useRouter();
   const { lihat, durasi } = useLocalSearchParams<{ lihat?: string; durasi?: string }>();
-  const { session, authPending, bookmarks } = useAccount();
+  const { session, authPending, bookmarks, bookmarkAfterAuthError } = useAccount();
   const [notice, setNotice] = useState('');
   const signedIn = session.status === 'signedIn';
   const loading = session.status === 'checking' || (signedIn && bookmarks.status === 'loading');
@@ -17,6 +17,8 @@ export function DestinationBookmark({ destination }: { destination: Destination 
   const canToggle = signedIn && bookmarks.status === 'ready';
   const saved = canToggle && bookmarks.items.some(({ id }) => id === destination.id);
   const retry = signedIn && bookmarks.status === 'error';
+  const recovery = signedIn && !loading && !saved && bookmarkAfterAuthError?.destinationId === destination.id
+    ? bookmarkAfterAuthError.message : undefined;
 
   async function toggle() {
     setNotice('');
@@ -57,7 +59,7 @@ export function DestinationBookmark({ destination }: { destination: Destination 
         {loading || saving ? <ActivityIndicator size="small" color={color.forest} /> : <Icon name={retry ? 'refresh-cw' : saved ? 'check' : 'bookmark'} size={17} />}
         <Text style={styles.label}>{retry ? 'Muat ulang bookmark' : saved ? 'Tersimpan' : 'Simpan'}</Text>
       </Pressable>
-      {!!notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
+      {!!(notice || recovery) && <Text accessibilityRole="alert" style={styles.notice}>{notice || recovery}</Text>}
       {retry && <Text style={styles.notice}>Status bookmark belum bisa dimuat.</Text>}
     </View>
   );

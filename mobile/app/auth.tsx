@@ -63,7 +63,11 @@ function AuthField({ label, error, hint, secret, ...input }: TextInputProps & {
   );
 }
 
-function AuthForm({ registering, onSwitch }: { registering: boolean; onSwitch: () => void }) {
+function AuthForm({ registering, bookmarkId, onSwitch }: {
+  registering: boolean;
+  bookmarkId?: string;
+  onSwitch: () => void;
+}) {
   const { authPending, session, register, signIn } = useAccount();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -80,8 +84,8 @@ function AuthForm({ registering, onSwitch }: { registering: boolean; onSwitch: (
     if (Object.keys(validation).length > 0) return;
     Keyboard.dismiss();
     try {
-      if (registering) await register({ username, email, password });
-      else await signIn(email, password);
+      if (registering) await register({ username, email, password }, bookmarkId);
+      else await signIn(email, password, bookmarkId);
     } catch (error) {
       setNotice(describeError(error, registering));
     }
@@ -131,15 +135,17 @@ export default function AuthScreen() {
   }>();
   const { session, authPending } = useAccount();
   const registering = mode === 'daftar';
+  const bookmarkId = from === 'destination' && typeof destination === 'string' && /^[a-z0-9-]+$/.test(destination)
+    ? destination : undefined;
 
   useFocusEffect(useCallback(() => {
     if (session.status !== 'signedIn') return;
     if (from === 'profile') router.dismissTo('/account');
-    else if (from === 'destination' && destination && /^[a-z0-9-]+$/.test(destination)) {
-      router.dismissTo({ pathname: '/destination/[id]', params: { id: destination, ...(lihat && { lihat }), ...(durasi && { durasi }) } });
+    else if (bookmarkId) {
+      router.dismissTo({ pathname: '/destination/[id]', params: { id: bookmarkId, ...(lihat && { lihat }), ...(durasi && { durasi }) } });
     } else if (from === 'welcome') router.dismissTo('/welcome');
     else router.replace('/');
-  }, [session.status, router, from, destination, lihat, durasi]));
+  }, [session.status, router, from, bookmarkId, lihat, durasi]));
 
   return (
     <Page bottomSafe>
@@ -151,10 +157,12 @@ export default function AuthScreen() {
         <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 1 } })} style={textStyle.title}>
           {registering ? 'Buat akun' : 'Masuk ke akun'}
         </Text>
-        <Text style={textStyle.supporting}>Simpan destinasi untuk kunjungan berikutnya.</Text>
+        <Text style={textStyle.supporting}>{bookmarkId
+          ? 'Destinasi ini akan ditambahkan ke bookmark setelah Anda masuk.'
+          : 'Simpan destinasi untuk kunjungan berikutnya.'}</Text>
         {session.status === 'checking' || session.status === 'signedIn' ? <Loading message="Memeriksa sesi…" /> : (
           <AuthForm
-            key={registering ? 'daftar' : 'masuk'} registering={registering}
+            key={registering ? 'daftar' : 'masuk'} registering={registering} bookmarkId={bookmarkId}
             onSwitch={() => router.setParams({ mode: registering ? 'masuk' : 'daftar' })}
           />
         )}

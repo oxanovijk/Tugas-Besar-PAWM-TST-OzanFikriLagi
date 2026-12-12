@@ -102,3 +102,16 @@ def initialize(path: Path) -> None:
             CREATE UNIQUE INDEX IF NOT EXISTS auth_users_by_username
             ON auth_users (username COLLATE NOCASE) WHERE username IS NOT NULL
         """)
+        # Retire the old demo from existing catalogs without dropping saved references.
+        database.execute("""
+            UPDATE destinations SET status = 'draft'
+            WHERE id IN ('lembah-ranu', 'padepokan-sora') AND status = 'published'
+        """)
+        database.execute("""
+            UPDATE cultural_stories SET status = 'draft'
+            WHERE id = 'tradisi-lentera' AND status = 'published' AND NOT EXISTS (
+                SELECT 1 FROM destination_stories AS link
+                JOIN destinations AS d ON d.id = link.destination_id
+                WHERE link.story_id = cultural_stories.id AND d.status = 'published'
+            )
+        """)

@@ -19,11 +19,10 @@ Saat pengembangan, layanan integrasi juga bisa diuji langsung. Jalankan Compose 
 
 ## Jalankan di emulator Android
 
-Untuk mencoba API lokal, jalankan stack dari akar repo dan isi katalog demo. Buat akun lewat layar Daftar.
+Untuk mencoba API lokal, jalankan stack dari akar repo dan terbitkan katalog alam dan budaya. Buat akun lewat layar Daftar.
 
 ```shell
 docker compose up -d --build --wait
-docker compose exec -T core-service python -m jejaknusantara.seed_demo
 docker compose exec -T core-service python -m jejaknusantara.publish_cultural_catalog
 docker compose exec -T core-service python -m jejaknusantara.publish_nature_catalog
 ```
@@ -40,8 +39,8 @@ Untuk memakai gateway lokal pada emulator, isi `EXPO_PUBLIC_API_URL=http://10.0.
 ## Coba alur utama
 
 1. Di Jelajah, cari `langkah bersejarah` agar Gedung Merdeka dan Hotel Savoy Homann muncul melalui judul cerita. Coba filter Jawa Barat atau Budaya.
-2. Buka Gedung Merdeka dan cek kedua kartu Rencana Kunjungan. Baca Langkah Bersejarah, lalu buka Hotel Savoy Homann dari daftar destinasi terkait. Jika data demo lokal dipasang, cari `lentera` untuk menguji alur Lembah Ranu dan Padepokan Sora.
-3. Dari layar sambutan, coba masuk sebagai tamu. Buka destinasi, pilih Simpan, lalu daftar atau masuk. Setelah kembali ke destinasi, simpan dan periksa bookmark di Profil. Coba buka dan hapus bookmark dari daftar. Keluar lalu masuk lagi untuk memeriksa pemulihan bookmark akun.
+2. Buka Gedung Merdeka dan cek kedua kartu Rencana Kunjungan. Baca Langkah Bersejarah, lalu buka Hotel Savoy Homann dari daftar destinasi terkait.
+3. Dari layar sambutan, coba masuk sebagai tamu. Buka destinasi, pilih Simpan, lalu daftar atau masuk. Pastikan destinasi langsung bertanda Tersimpan saat Anda kembali, lalu periksa bookmark di Profil. Coba buka dan hapus bookmark dari daftar. Keluar lalu masuk lagi untuk memeriksa pemulihan bookmark akun.
 4. Coba pencarian tanpa hasil atau hentikan API lokal sementara untuk melihat kondisi kosong, pesan kesalahan, dan aksi coba lagi.
 
 ## Sesi akun
@@ -67,4 +66,4 @@ npx eas-cli@latest build --platform android --profile preview
 
 Profil `preview` menghasilkan APK yang bisa dipasang langsung. Setelah build, simpan sebagai `Aplikasi_Release.apk` dan periksa ikon, splash, login, katalog, dan kedua kartu Rencana Kunjungan pada HP Android lewat hostname HTTPS kelompok.
 
-Foto destinasi nyata berasal dari Wikimedia Commons. Kredit dan lisensi bisa dibuka dari halaman detail destinasi, dan catatan sumber tersedia di [registri foto](src/destinationPhotos.ts). Sungai Oyo di Bejiharjo memakai penanda lokasi sampai foto segmen tersebut tersedia dengan lisensi yang bisa dipakai. Lembah Ranu dan Padepokan Sora memakai ilustrasi buatan ImageGen berlabel destinasi fiktif.
+Foto destinasi berasal dari Wikimedia Commons. Kredit dan lisensi bisa dibuka dari halaman detail destinasi, dan catatan sumber tersedia di [registri foto](src/destinationPhotos.ts). Sungai Oyo di Bejiharjo memakai penanda lokasi sampai foto segmen tersebut tersedia dengan lisensi yang bisa dipakai.

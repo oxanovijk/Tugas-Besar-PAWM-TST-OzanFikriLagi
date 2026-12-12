@@ -8,6 +8,7 @@ import { expiredSession, type AccountSession } from './sessionService';
 import { useResource } from './useResource';
 
 type Session = AccountSession | { status: 'checking' } | { status: 'restoreError' };
+type BookmarkAfterAuthError = { destinationId: string; message: string };
 const GUEST_KEY = 'jejak_guest_v1';
 
 function readGuestAccess() {
@@ -78,10 +79,11 @@ type AccountContextValue = {
   authPending: boolean;
   continueAsGuest: () => void;
   retrySession: () => void;
-  signIn: (email: string, password: string) => Promise<void>;
-  register: (input: Registration) => Promise<void>;
+  signIn: (email: string, password: string, bookmarkId?: string) => Promise<void>;
+  register: (input: Registration, bookmarkId?: string) => Promise<void>;
   signOut: () => Promise<void>;
   bookmarks: ReturnType<typeof useBookmarks>;
+  bookmarkAfterAuthError?: BookmarkAfterAuthError;
 };
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -91,6 +93,7 @@ export function AccountProvider({ children }: PropsWithChildren) {
   const [entered, setEntered] = useState(readGuestAccess);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [authPending, setAuthPending] = useState(false);
+  const [bookmarkAfterAuthError, setBookmarkAfterAuthError] = useState<BookmarkAfterAuthError>();
   const authLock = useRef(false);
   const token = session.status === 'signedIn' ? session.session.token : undefined;
 
@@ -125,12 +128,26 @@ export function AccountProvider({ children }: PropsWithChildren) {
 
   const bookmarks = useBookmarks(token, expire);
 
-  async function run(action: () => Promise<AccountSession>) {
+  async function run(action: () => Promise<AccountSession>, bookmarkId?: string) {
     if (authLock.current || session.status === 'checking') return;
     authLock.current = true;
     setAuthPending(true);
     try {
       const next = await action();
+      let bookmarkError: BookmarkAfterAuthError | undefined;
+      if (next.status === 'signedIn' && bookmarkId) {
+        try {
+          await catalog.setFavorite(next.session.token, bookmarkId, true);
+        } catch (error) {
+          bookmarkError = {
+            destinationId: bookmarkId,
+            message: error instanceof ApiError && error.status === 404
+              ? 'Destinasi ini sudah tidak tersedia untuk disimpan.'
+              : 'Bookmark belum tersimpan. Pilih Simpan untuk mencoba lagi.',
+          };
+        }
+      }
+      setBookmarkAfterAuthError(bookmarkError);
       setSession(next);
       if (next.status === 'signedIn') setEntered(true);
     } finally {
@@ -160,10 +177,17 @@ export function AccountProvider({ children }: PropsWithChildren) {
       setSession({ status: 'checking' });
       setRestoreAttempt((attempt) => attempt + 1);
     },
-    signIn: (email, password) => run(() => accountSession.signIn(email, password)),
-    register: (input) => run(() => accountSession.register(input)),
+    signIn: (email, password, bookmarkId) => run(() => accountSession.signIn(email, password), bookmarkId),
+    register: (input, bookmarkId) => run(() => accountSession.register(input), bookmarkId),
     signOut: () => session.status === 'signedIn' ? run(() => accountSession.signOut(session.session)) : Promise.resolve(),
-    bookmarks,
+    bookmarks: {
+      ...bookmarks,
+      setSaved(item, saved) {
+        setBookmarkAfterAuthError((previous) => previous?.destinationId === item.id ? undefined : previous);
+        return bookmarks.setSaved(item, saved);
+      },
+    },
+    bookmarkAfterAuthError,
   };
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

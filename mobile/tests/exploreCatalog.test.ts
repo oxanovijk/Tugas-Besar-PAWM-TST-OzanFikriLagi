@@ -11,10 +11,10 @@ jest.mock('../src/catalog', () => ({ catalog: { listDestinations: jest.fn() } })
 
 it('loads the published union again after leaving a category filter', async () => {
   const valley: Destination = {
-    id: 'lembah-ranu', name: 'Lembah Ranu', region: 'Lirang', category: 'Alam', description: 'Lembah demo.',
+    id: 'bukit-uji', name: 'Bukit Uji', region: 'Wilayah Uji', category: 'Alam', description: 'Deskripsi bukit uji.',
   };
   const pavilion: Destination = {
-    id: 'padepokan-sora', name: 'Padepokan Sora', region: 'Lirang', category: 'Budaya', description: 'Padepokan demo.',
+    id: 'balai-uji', name: 'Balai Uji', region: 'Wilayah Uji', category: 'Budaya', description: 'Deskripsi balai uji.',
   };
   const temple: Destination = {
     id: 'candi-borobudur', name: 'Candi Borobudur', region: 'Jawa Tengah', category: 'Budaya', description: 'Candi.',
@@ -50,7 +50,7 @@ it('loads the published union again after leaving a category filter', async () =
 
     await act(async () => root.render(createElement(Probe, { category: '' })));
     expect(result?.state).toEqual({ status: 'ready', data: [temple, valley, pavilion] });
-    expect(result?.regions).toEqual(['Jawa Tengah', 'Lirang']);
+    expect(result?.regions).toEqual(['Jawa Tengah', 'Wilayah Uji']);
     expect(catalog.listDestinations).toHaveBeenCalledTimes(3);
     expect(catalog.listDestinations).toHaveBeenLastCalledWith(
       { category: '', query: undefined, region: undefined }, expect.any(AbortSignal),

@@ -39,15 +39,6 @@ class VisitArea:
 
 
 VISIT_AREAS = {
-    # Demo
-    "lembah-ranu": VisitArea(
-        "Skenario demo Kota Bandung",
-        -6.9,
-        107.6,
-        "107.55,-6.97,107.70,-6.85",
-        destination_type="nature",
-        demo=True,
-    ),
     # Katalog Budaya — Kota Bandung (tercakup mitra LintasSiaga & SetaraSehat + cuaca/keramaian)
     "gedung-merdeka": VisitArea(
         "Sekitar Gedung Merdeka, Kota Bandung (radius 5 km)",
