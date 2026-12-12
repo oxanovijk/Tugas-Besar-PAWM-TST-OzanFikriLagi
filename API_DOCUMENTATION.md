@@ -22,6 +22,7 @@
      - [`GET /api/destinations/{destination_id}`](#get-apidestinationsdestination_id)
      - [`GET /api/cultural-stories/{story_id}`](#get-apicultural-storiesstory_id)
    - [Authentication (`Akun`)](#authentication-akun)
+     - [`POST /api/auth/register`](#post-apiauthregister)
      - [`POST /api/auth/login`](#post-apiauthlogin)
      - [`GET /api/auth/me`](#get-apiauthme)
      - [`POST /api/auth/logout`](#post-apiauthlogout)
@@ -74,7 +75,7 @@ flowchart LR
 ## 3. Authentication & Security
 
 ### Bearer Token Authentication
-User endpoints require an `Authorization` header with the JWT Bearer token issued by `POST /api/auth/login`.
+User endpoints require an `Authorization` header with the JWT Bearer token issued at registration or login.
 
 ```http
 Authorization: Bearer <access_token>
@@ -101,8 +102,8 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
 - **`Cache-Control: no-store`:** Returned on every response (success and error) from `/api/auth/*` and `/api/me/favorites*` endpoints to prevent caching of sensitive data.
 - **`WWW-Authenticate: Bearer`:** Included on all `401 Unauthorized` responses for session-protected endpoints.
 - **Anti-Enumeration:** Login always performs an Argon2id verification (using a dummy hash if the email does not exist) and returns the same `401` message for both unknown emails and wrong passwords.
-- **Credential Redaction on Validation Errors:** Any `422 Unprocessable Entity` error on `POST /api/auth/login` (including malformed JSON, unknown fields, or out-of-range lengths) is intercepted and replaced with `{"detail": "Data login tidak valid."}` so submitted passwords are never echoed back.
-- **No Public Registration:** Accounts cannot be self-registered via HTTP; they are provisioned locally via the CLI tool (`python -m jejaknusantara.create_user`).
+- Authentication validation errors return a generic `422` body. Submitted credentials are never echoed back.
+- Registration issues a session for the new account. The CLI command `python -m jejaknusantara.create_user` remains available for provisioning demo accounts.
 
 ---
 
@@ -114,11 +115,11 @@ curl -fsS 'https://ozanfikrilagi.stei.fun/api/partners/destinations?q=lentera' \
 - **Exceeded Response:** `429 Too Many Requests`.
 - **Upstream Timeouts:** Connect timeout `3s`, read timeout `10s`.
 
-### Login Brute-Force & Concurrency Limits (Application)
-- **Per-Account Attempt Limit:** Maximum **5 login attempts** per normalized email (trimmed, case-insensitive) within a **300-second (5-minute)** window.
+### Authentication Attempt and Concurrency Limits
+- Login and registration each allow **5 attempts** per normalized email within **5 minutes**.
   - Exceeding the limit returns `429 Too Many Requests` with a `Retry-After: <seconds>` header.
   - A successful login resets the attempt counter for that email.
-- **Argon2 Concurrency Cap:** At most **2** simultaneous password verifications are permitted (to protect memory on resource-constrained hosts such as STBs). Additional concurrent login requests immediately receive `429 Too Many Requests` with `Retry-After: 1`.
+- At most **2** password hashes or verifications run simultaneously across login and registration. Additional requests receive `429 Too Many Requests` with `Retry-After: 1`.
 
 ---
 
@@ -177,6 +178,7 @@ Extends `StorySummary` with:
 | --- | --- | --- |
 | `id` | `string` | 32-character hexadecimal UUIDv4 |
 | `email` | `string` | Normalized lowercase email address |
+| `username` | `string` | Username chosen during registration. Omitted for accounts provisioned without one |
 
 ### `LoginResult`
 | Field | Type | Description |
@@ -199,6 +201,7 @@ Extends `StorySummary` with:
 | `GET` | `/api/partners/destinations` | `X-API-Key` | `Mitra` | List/search published destinations for an authorized group |
 | `GET` | `/api/destinations/{destination_id}` | Public | — | Get destination detail & related stories |
 | `GET` | `/api/cultural-stories/{story_id}` | Public | — | Get cultural story detail & related destinations |
+| `POST` | `/api/auth/register` | Public | `Akun` | Create an account and issue a Bearer session token |
 | `POST` | `/api/auth/login` | Public | `Akun` | Authenticate and issue Bearer session token |
 | `GET` | `/api/auth/me` | Bearer | `Akun` | Get authenticated user's profile |
 | `POST` | `/api/auth/logout` | Bearer | `Akun` | Revoke current session token |
@@ -379,6 +382,17 @@ curl -fsS http://127.0.0.1:8080/api/cultural-stories/tradisi-lentera
 ---
 
 ### Authentication (`Akun`)
+
+#### `POST /api/auth/register`
+
+Accepts a JSON body with `username`, `email`, and `password`. Usernames contain 3–32 ASCII letters, digits, dots, underscores, or hyphens. Username uniqueness is case-insensitive. The email must be valid and at most 254 characters. The password must contain 15–128 characters.
+
+| Status | Response |
+| --- | --- |
+| `201 Created` | `LoginResult` with the new account, including its username |
+| `409 Conflict` | An email or username already exists |
+| `422 Unprocessable Entity` | Invalid registration data |
+| `429 Too Many Requests` | Attempt or concurrency limit reached |
 
 #### `POST /api/auth/login`
 Authenticates a user with email and password and creates a new 1-hour Bearer session.
@@ -590,10 +604,12 @@ curl -i -X DELETE http://127.0.0.1:8080/api/me/favorites/lembah-ranu \
 | Status Code | Meaning | When It Occurs |
 | --- | --- | --- |
 | `200 OK` | Success | Successful `GET` requests and `POST /api/auth/login` |
+| `201 Created` | Account created | Successful `POST /api/auth/register` |
 | `204 No Content` | Success (no body) | Successful `POST /api/auth/logout`, `PUT /api/me/favorites/{id}`, `DELETE /api/me/favorites/{id}` |
 | `401 Unauthorized` | Authentication failed | Invalid login credentials, or missing/malformed/expired/revoked Bearer token |
 | `404 Not Found` | Resource not found | Nonexistent or `'draft'` destination/story, or trailing-slash route mismatch |
-| `422 Unprocessable Entity` | Validation error | Query param > 100 chars, or invalid login payload (redacted on `/api/auth/login`) |
+| `409 Conflict` | Account identifier is in use | Duplicate email or username on registration |
+| `422 Unprocessable Entity` | Validation error | Invalid query parameters or invalid authentication payload |
 | `429 Too Many Requests` | Rate limited | Nginx gateway limit (`10r/s`, burst `20`), login attempt limit (`5 / 5 min`), or Argon2 concurrency cap (`2`) |
 | `503 Service Unavailable` | Service unhealthy | SQLite database cannot be read on `GET /api/health` |
 
@@ -604,7 +620,7 @@ Most errors return a JSON object with a `detail` string:
   "detail": "Destinasi tidak ditemukan"
 }
 ```
-Validation errors on non-login endpoints (e.g., `GET /api/destinations?q=...` > 100 chars) return FastAPI's standard validation array:
+Catalog validation errors return FastAPI's standard validation array. The following example shows an overlong search query.
 ```json
 {
   "detail": [
@@ -698,6 +714,7 @@ erDiagram
         TEXT id PK
         TEXT email UK
         TEXT password_hash
+        TEXT username UK
     }
     auth_sessions {
         TEXT token_hash PK

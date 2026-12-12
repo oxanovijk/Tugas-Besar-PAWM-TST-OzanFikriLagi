@@ -77,24 +77,27 @@ export function BackButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-export function Button({ children, onPress, icon, pending = false }: {
+export function Button({ children, onPress, icon, pending = false, disabled = false, variant = 'primary' }: {
   children: string;
   onPress: () => void;
   icon?: IconName;
   pending?: boolean;
+  disabled?: boolean;
+  variant?: 'primary' | 'outline' | 'plain';
 }) {
+  const accent = variant === 'primary' ? color.surface : color.forest;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={children}
-      accessibilityState={{ busy: pending, disabled: pending }}
-      disabled={pending}
+      accessibilityState={{ busy: pending, disabled: pending || disabled }}
+      disabled={pending || disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || pending) && styles.pressed]}
+      style={({ pressed }) => [styles.button, variant === 'outline' && styles.outlineButton, variant === 'plain' && styles.plainButton, (pressed || pending || disabled) && styles.pressed]}
     >
-      <Text style={styles.buttonText}>{children}</Text>
-      {pending ? <ActivityIndicator size="small" color={color.surface} />
-        : icon && <Icon name={icon} size={17} tint={color.surface} />}
+      <Text style={[styles.buttonText, { color: accent }]}>{children}</Text>
+      {pending ? <ActivityIndicator size="small" color={accent} />
+        : icon && <Icon name={icon} size={17} tint={accent} />}
     </Pressable>
   );
 }
@@ -214,7 +217,9 @@ const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingRight: 12 },
   backText: { color: color.forest, fontFamily: font.medium, fontSize: 15 },
   button: { minHeight: 48, borderRadius: 12, backgroundColor: color.forest, paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: color.surface, fontFamily: font.bold, fontSize: 15 },
+  outlineButton: { borderWidth: 1, borderColor: color.forest, backgroundColor: 'transparent' },
+  plainButton: { backgroundColor: 'transparent' },
+  buttonText: { fontFamily: font.bold, fontSize: 15, flexShrink: 1, textAlign: 'center' },
   pressed: { opacity: 0.78 },
   chip: { minHeight: 44, paddingVertical: 9, paddingHorizontal: 15, borderColor: color.line, borderWidth: 1, borderRadius: 24, justifyContent: 'center', backgroundColor: color.surface },
   chipSelected: { backgroundColor: color.forest, borderColor: color.forest },

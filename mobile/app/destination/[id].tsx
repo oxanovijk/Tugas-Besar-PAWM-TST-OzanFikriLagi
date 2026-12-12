@@ -4,6 +4,7 @@ import { Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 're
 
 import type { DestinationDetail } from '../../src/ApiService';
 import { catalog } from '../../src/catalog';
+import { DestinationBookmark } from '../../src/DestinationBookmark';
 import { getDestinationPhoto } from '../../src/destinationPhotos';
 import { showsItinerary } from '../../src/itineraries';
 import { ChoiceButton, ItinerarySection } from '../../src/ItinerarySection';
@@ -27,6 +28,7 @@ function DestinationHero({ destination, wide }: { destination: DestinationDetail
         <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 1 } })} style={[
           textStyle.title, styles.title, sideBySide && styles.wideTitle,
         ]}>{destination.name}</Text>
+        <DestinationBookmark key={destination.id} destination={destination} />
       </View>
       {photo && (
         <View style={sideBySide && styles.wideFigure}>

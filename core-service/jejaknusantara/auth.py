@@ -1,5 +1,6 @@
 import os
 import re
+import sqlite3
 from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
@@ -38,9 +39,15 @@ class LoginRequest(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=128)
 
 
+class RegisterRequest(LoginRequest):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9._-]+$")
+    password: SecretStr = Field(min_length=15, max_length=128)
+
+
 class Account(BaseModel):
     id: str
     email: str
+    username: str | None = None
 
 
 class LoginResult(BaseModel):
@@ -73,10 +80,22 @@ def load_signing_key(path: Path) -> str:
         return database.execute("SELECT secret FROM auth_signing_key WHERE id = 1").fetchone()["secret"]
 
 
-def create_account(path: Path, email: str, password: str) -> Account:
+def _registration_email(email: str) -> str:
     email = _normalize_email(email)
     if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise ValueError("Masukkan alamat email yang valid.")
+    return email
+
+
+def _insert_account(database: sqlite3.Connection, account: Account, password_hash: str) -> None:
+    database.execute(
+        "INSERT INTO auth_users (id, email, password_hash, username) VALUES (?, ?, ?, ?)",
+        (account.id, account.email, password_hash, account.username),
+    )
+
+
+def create_account(path: Path, email: str, password: str) -> Account:
+    email = _registration_email(email)
     if not 15 <= len(password) <= 128:
         raise ValueError("Kata sandi harus berisi 15 sampai 128 karakter.")
 
@@ -84,10 +103,7 @@ def create_account(path: Path, email: str, password: str) -> Account:
     password_hash = PASSWORDS.hash(password)
     initialize(path)
     with connect(path) as database:
-        database.execute(
-            "INSERT INTO auth_users (id, email, password_hash) VALUES (?, ?, ?)",
-            (account.id, account.email, password_hash),
-        )
+        _insert_account(database, account, password_hash)
     return account
 
 
@@ -131,7 +147,7 @@ def _verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
-def _create_session(path: Path, account: Account, email_key: str, signing_key: str) -> LoginResult:
+def _create_session(database: sqlite3.Connection, account: Account, signing_key: str) -> LoginResult:
     now = int(time())
     expires_at = now + SESSION_SECONDS
     token = jwt.encode({
@@ -141,13 +157,11 @@ def _create_session(path: Path, account: Account, email_key: str, signing_key: s
         "iat": now,
         "exp": expires_at,
     }, signing_key, algorithm=JWT_ALGORITHM)
-    with connect(path) as database:
-        database.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
-        database.execute(
-            "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-            (_digest(token), account.id, expires_at),
-        )
-        database.execute("DELETE FROM auth_attempts WHERE email_key = ?", (email_key,))
+    database.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now,))
+    database.execute(
+        "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+        (_digest(token), account.id, expires_at),
+    )
     return LoginResult(access_token=token, user=account)
 
 
@@ -160,7 +174,7 @@ def _active_session(
     token_hash = _digest(token)
     with connect(path) as database:
         user = database.execute("""
-            SELECT u.id, u.email
+            SELECT u.id, u.email, u.username
             FROM auth_sessions AS s
             JOIN auth_users AS u ON u.id = s.user_id
             WHERE s.token_hash = ? AND s.expires_at > ?
@@ -179,7 +193,7 @@ def _active_session(
             raise _session_required() from error
         if claims["sub"] != user["id"]:
             raise _session_required()
-    return token_hash, Account(id=user["id"], email=user["email"])
+    return token_hash, Account(**dict(user))
 
 
 def account_dependency(path: Path):
@@ -199,8 +213,47 @@ def create_auth_router(path: Path) -> APIRouter:
     invalid_session = {401: {"description": "Sesi tidak valid atau sudah berakhir"}}
 
     @router.post(
+        "/register",
+        status_code=201,
+        response_model=LoginResult,
+        responses={
+            409: {"description": "Data akun tidak tersedia"},
+            422: {"description": "Data pendaftaran tidak valid"},
+            429: {"description": "Terlalu banyak percobaan pendaftaran"},
+        },
+    )
+    def register(body: RegisterRequest, request: Request, response: Response):
+        try:
+            email = _registration_email(body.email)
+        except ValueError as error:
+            raise HTTPException(422, "Data pendaftaran tidak valid.", headers=NO_STORE) from error
+
+        if not PASSWORD_CHECKS.acquire(blocking=False):
+            raise _rate_limited(1)
+        try:
+            retry_after = _reserve_attempt(path, _digest("register:" + email), int(time()))
+            if retry_after:
+                raise _rate_limited(retry_after)
+
+            account = Account(id=uuid4().hex, email=email, username=body.username)
+            password_hash = PASSWORDS.hash(body.password.get_secret_value())
+            with connect(path) as database:
+                try:
+                    _insert_account(database, account, password_hash)
+                except sqlite3.IntegrityError as error:
+                    if error.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                        raise
+                    raise HTTPException(409, "Data akun tidak tersedia.", headers=NO_STORE) from error
+                result = _create_session(database, account, request.app.state.signing_key)
+            response.headers.update(NO_STORE)
+            return result
+        finally:
+            PASSWORD_CHECKS.release()
+
+    @router.post(
         "/login",
         response_model=LoginResult,
+        response_model_exclude_none=True,
         responses={
             401: {"description": "Email atau kata sandi salah"},
             422: {"description": "Data login tidak valid"},
@@ -219,7 +272,7 @@ def create_auth_router(path: Path) -> APIRouter:
 
             with connect(path) as database:
                 user = database.execute(
-                    "SELECT id, email, password_hash FROM auth_users WHERE email = ?", (email,),
+                    "SELECT id, email, username, password_hash FROM auth_users WHERE email = ?", (email,),
                 ).fetchone()
             password_hash = user["password_hash"] if user is not None else DUMMY_HASH
             verified = _verify_password(password_hash, body.password.get_secret_value())
@@ -227,13 +280,16 @@ def create_auth_router(path: Path) -> APIRouter:
                 raise HTTPException(
                     status_code=401, detail="Email atau kata sandi salah.", headers=NO_STORE,
                 )
-            account = Account(id=user["id"], email=user["email"])
+            account = Account(id=user["id"], email=user["email"], username=user["username"])
+            with connect(path) as database:
+                result = _create_session(database, account, request.app.state.signing_key)
+                database.execute("DELETE FROM auth_attempts WHERE email_key = ?", (email_key,))
             response.headers.update(NO_STORE)
-            return _create_session(path, account, email_key, request.app.state.signing_key)
+            return result
         finally:
             PASSWORD_CHECKS.release()
 
-    @router.get("/me", response_model=Account, responses=invalid_session)
+    @router.get("/me", response_model=Account, response_model_exclude_none=True, responses=invalid_session)
     def profile(response: Response, account: Annotated[Account, Depends(current_account)]):
         response.headers.update(NO_STORE)
         return account

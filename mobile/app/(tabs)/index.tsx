@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   Image, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 
+import { useAccount } from '../../src/AccountProvider';
 import type { Destination } from '../../src/ApiService';
 import { getDestinationPhoto } from '../../src/destinationPhotos';
 import { Brand, Chip, color, Feedback, font, Icon, LoadError, Loading, Page, textStyle } from '../../src/ui';
@@ -37,6 +38,13 @@ function DestinationTile({ item, width, onPress }: {
 const cover = getDestinationPhoto('candi-borobudur');
 
 export default function ExploreScreen() {
+  const { canBrowse, session } = useAccount();
+  if (canBrowse) return <ExploreCatalog />;
+  if (session.status === 'checking') return <Page><Loading message="Membuka JejakNusantara…" /></Page>;
+  return <Redirect href="/welcome" />;
+}
+
+function ExploreCatalog() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const wide = width >= 720;

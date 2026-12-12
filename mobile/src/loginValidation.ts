@@ -1,4 +1,17 @@
-type LoginErrors = { email?: string; password?: string };
+type LoginErrors = { email?: string; password?: string; username?: string };
+
+export const registrationPasswordHint = 'Gunakan 15–128 karakter.';
+
+export function validateRegistration(username: string, email: string, password: string) {
+  const errors = validateLogin(email, password);
+  if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username.trim())) {
+    errors.username = 'Gunakan 3–32 huruf, angka, titik, garis bawah, atau tanda hubung.';
+  }
+  if (!errors.password && Array.from(password).length < 15) {
+    errors.password = registrationPasswordHint;
+  }
+  return errors;
+}
 
 export function validateLogin(email: string, password: string): LoginErrors {
   const errors: LoginErrors = {};

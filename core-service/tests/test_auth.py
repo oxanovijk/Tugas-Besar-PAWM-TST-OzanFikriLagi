@@ -70,6 +70,50 @@ class AuthTest(TestCase):
         self.assertEqual(wrong_password.json(), unknown_account.json())
         self.assertEqual(wrong_password.headers["cache-control"], "no-store")
 
+    def test_registration_opens_a_session_and_persists_username_through_login(self):
+        body = {"username": "Jejak.Baru", "email": " NEW@EXAMPLE.TEST ", "password": token_urlsafe(24)}
+        result = self.client.post("/api/auth/register", json=body)
+        self.assertEqual(result.status_code, 201)
+        self.assertEqual(result.headers["cache-control"], "no-store")
+        user = result.json()["user"]
+        self.assertEqual(user["username"], body["username"])
+        self.assertEqual(user["email"], "new@example.test")
+        headers = {"Authorization": "Bearer " + result.json()["access_token"]}
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).json(), user)
+        self.assertEqual(self.login(email=user["email"], password=body["password"]).json()["user"], user)
+
+        for duplicate in ({"email": user["email"], "username": "lain"},
+                          {"email": "other@example.test", "username": "jejak.baru"}):
+            conflict = self.client.post("/api/auth/register", json={**body, **duplicate})
+            self.assertEqual(conflict.status_code, 409)
+            self.assertEqual(conflict.json(), {"detail": "Data akun tidak tersedia."})
+
+    def test_registration_validation_does_not_echo_the_password(self):
+        password = token_urlsafe(120)
+        result = self.client.post("/api/auth/register", json={
+            "username": "<invalid>", "email": "new@example.test", "password": password,
+        })
+        self.assertEqual(result.status_code, 422)
+        self.assertEqual(result.headers["cache-control"], "no-store")
+        self.assertNotIn(password, result.text)
+
+    def test_migration_preserves_accounts_from_before_usernames(self):
+        legacy_database = self.database.with_name("legacy.sqlite3")
+        with connect(self.database) as database:
+            password_hash = database.execute("SELECT password_hash FROM auth_users").fetchone()["password_hash"]
+        with connect(legacy_database) as database:
+            database.execute("CREATE TABLE auth_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, password_hash TEXT)")
+            database.execute("INSERT INTO auth_users VALUES (?, ?, ?)", (self.account.id, self.email, password_hash))
+
+        with TestClient(create_app(legacy_database)) as client:
+            login = client.post("/api/auth/login", json={"email": self.email, "password": self.password})
+            self.assertEqual(login.status_code, 200)
+            self.assertEqual(login.json()["user"], {"id": self.account.id, "email": self.email})
+            register = client.post("/api/auth/register", json={
+                "email": "new@example.test", "username": "new-name", "password": token_urlsafe(24),
+            })
+            self.assertEqual(register.status_code, 201)
+
     def test_private_profile_rejects_missing_and_invalid_tokens(self):
         for headers in ({}, {"Authorization": "Bearer " + token_urlsafe(32)}):
             with self.subTest(has_header=bool(headers)):

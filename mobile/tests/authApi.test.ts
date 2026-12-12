@@ -1,5 +1,5 @@
 import { ApiError, createApiService } from '../src/ApiService';
-import { validateLogin } from '../src/loginValidation';
+import { validateLogin, validateRegistration } from '../src/loginValidation';
 
 describe('account API', () => {
   const request = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
@@ -35,6 +35,36 @@ describe('account API', () => {
 
     await expect(api.login(account.email, 'synthetic pass'))
       .resolves.toMatchObject({ access_token: jwt });
+  });
+
+  it('sends registration over the same credential-protected request path as login', async () => {
+    const user = { ...account, username: 'jejak.baru' };
+    request.mockResolvedValue({ ok: true, json: async () => ({
+      access_token: token, token_type: 'bearer', expires_in: 3600, user,
+    }) } as Response);
+
+    const password = ' synthetic password ';
+    await expect(api.register({ username: ' jejak.baru ', email: ' demo@example.test ', password }))
+      .resolves.toMatchObject({ user });
+    expect(request).toHaveBeenCalledWith('https://jejaknusantara.example/api/auth/register', expect.objectContaining({
+      method: 'POST', redirect: 'error', body: JSON.stringify({ username: user.username, email: user.email, password }),
+    }));
+  });
+
+  it('uses authenticated idempotent bookmark requests and decodes the list', async () => {
+    const item = { id: 'place/id', name: 'Tempat Uji', category: 'Alam', region: 'Jawa Barat', description: 'Contoh' };
+    request.mockResolvedValueOnce({ ok: true, json: async () => [item] } as Response);
+    request.mockResolvedValue({ ok: true, status: 204 } as Response);
+    await expect(api.listFavorites(token)).resolves.toEqual([item]);
+    await api.setFavorite(token, item.id, true);
+    await api.setFavorite(token, item.id, false);
+    const authorization = { Accept: 'application/json', Authorization: 'Bearer ' + token };
+    expect(request).toHaveBeenNthCalledWith(1, 'https://jejaknusantara.example/api/me/favorites', expect.objectContaining({ headers: authorization }));
+    for (const [index, method] of [[2, 'PUT'], [3, 'DELETE']] as const) {
+      expect(request).toHaveBeenNthCalledWith(index, 'https://jejaknusantara.example/api/me/favorites/place%2Fid', expect.objectContaining({
+        method, headers: authorization, redirect: 'error',
+      }));
+    }
   });
 
   it('sends the bearer token to profile and treats logout as an empty response', async () => {
@@ -81,5 +111,12 @@ describe('login field limits', () => {
     expect(validateLogin('demo@example.test', ' '.repeat(15))).toEqual({});
     expect(validateLogin('demo@example.test', '😀'.repeat(128))).toEqual({});
     expect(validateLogin('demo@example.test', '😀'.repeat(129))).toHaveProperty('password');
+  });
+
+  it('requires a username and the minimum password length only for registration', () => {
+    expect(validateRegistration('student.1', 'demo@example.test', 'long demo password')).toEqual({});
+    expect(validateRegistration('x y', 'demo@example.test', 'short')).toHaveProperty('username');
+    expect(validateRegistration('student.1', 'demo@example.test', 'short')).toHaveProperty('password');
+    expect(validateLogin('demo@example.test', 'short')).toEqual({});
   });
 });

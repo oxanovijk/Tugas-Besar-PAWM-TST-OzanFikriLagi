@@ -6,6 +6,7 @@ describe('Expo account session', () => {
   const user = { id: 'account-demo', email: 'demo@example.test' };
   const saved = { token: 'test-session', expiresAt: now + 3600_000, origin: 'https://jejaknusantara.example' };
   const api = {
+    register: jest.fn(),
     login: jest.fn(),
     getAccount: jest.fn(),
     logout: jest.fn(),

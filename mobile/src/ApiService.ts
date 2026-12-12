@@ -25,7 +25,9 @@ export type StoryDetail = Story & {
   destinations: Destination[];
 };
 
-export type Account = { id: string; email: string };
+export type Account = { id: string; email: string; username?: string };
+
+export type Registration = { username: string; email: string; password: string };
 
 export type LoginResult = {
   access_token: string;
@@ -68,7 +70,8 @@ function isStoryDetail(value: unknown): value is StoryDetail {
 }
 
 function isAccount(value: unknown): value is Account {
-  return hasText(value, ['id', 'email']);
+  return hasText(value, ['id', 'email'])
+    && (value.username === undefined || (typeof value.username === 'string' && value.username.length > 0));
 }
 
 export function isBearerToken(value: unknown): value is string {
@@ -95,7 +98,7 @@ export class ApiError extends Error {
 
 export class InsecureAuthOriginError extends Error {
   constructor() {
-    super('Login memerlukan alamat API HTTPS.');
+    super('Fitur akun memerlukan alamat API HTTPS.');
     this.name = 'InsecureAuthOriginError';
   }
 }
@@ -146,16 +149,28 @@ export function createApiService(
     if (!https && !(allowLocalAuth && local)) throw new InsecureAuthOriginError();
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const abort = () => controller.abort();
+    const timeout = setTimeout(abort, 12000);
+    if (options.signal?.aborted) abort();
+    options.signal?.addEventListener('abort', abort);
     try {
       const response = await send(path, { ...options, signal: controller.signal, redirect: 'error' });
       return await parseResponse(response);
     } finally {
       clearTimeout(timeout);
+      options.signal?.removeEventListener('abort', abort);
     }
   }
 
   return {
+    register({ username, email, password }: Registration) {
+      return authRequest('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim(), email: email.trim(), password }),
+      }, (response) => decode(response, isLoginResult));
+    },
+
     login(email: string, password: string) {
       return authRequest('/auth/login', {
         method: 'POST',
@@ -176,6 +191,20 @@ export function createApiService(
         headers: { Authorization: 'Bearer ' + token },
       }, (response) => {
         if (response.status !== 204) throw new Error('Respons logout tidak sesuai.');
+      });
+    },
+
+    listFavorites(token: string, signal?: AbortSignal) {
+      return authRequest('/me/favorites', { headers: { Authorization: 'Bearer ' + token }, signal },
+        (response) => decode<Destination[]>(response, (data): data is Destination[] => arrayOf(data, isDestination)));
+    },
+
+    setFavorite(token: string, id: string, saved: boolean) {
+      return authRequest('/me/favorites/' + encodeURIComponent(id), {
+        method: saved ? 'PUT' : 'DELETE',
+        headers: { Authorization: 'Bearer ' + token },
+      }, (response) => {
+        if (response.status !== 204) throw new Error('Respons bookmark tidak sesuai.');
       });
     },
 

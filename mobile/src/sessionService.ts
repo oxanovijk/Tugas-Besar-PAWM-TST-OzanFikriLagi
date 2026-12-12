@@ -1,6 +1,6 @@
-import { ApiError, isBearerToken, normalizeApiOrigin, type Account, type createApiService } from './ApiService';
+import { ApiError, isBearerToken, normalizeApiOrigin, type Account, type createApiService, type LoginResult, type Registration } from './ApiService';
 
-type AuthApi = Pick<ReturnType<typeof createApiService>, 'login' | 'getAccount' | 'logout'>;
+type AuthApi = Pick<ReturnType<typeof createApiService>, 'register' | 'login' | 'getAccount' | 'logout'>;
 
 type Storage = {
   read: () => Promise<string | null>;
@@ -45,17 +45,24 @@ function readSession(raw: string): Session | null {
 export function createSessionService(api: AuthApi, storage: Storage, origin: string, now = Date.now) {
   const apiScope = normalizeApiOrigin(origin);
 
+  async function startSession({ user, access_token, expires_in }: LoginResult): Promise<AccountSession> {
+    const session = { token: access_token, expiresAt: now() + expires_in * 1000, origin: apiScope };
+    try {
+      await storage.write(JSON.stringify(session));
+    } catch {
+      void api.logout(session.token).catch(() => undefined);
+      throw new SessionStorageError();
+    }
+    return { status: 'signedIn', user, session };
+  }
+
   return {
+    async register(input: Registration): Promise<AccountSession> {
+      return startSession(await api.register(input));
+    },
+
     async signIn(email: string, password: string): Promise<AccountSession> {
-      const { user, access_token, expires_in } = await api.login(email, password);
-      const session = { token: access_token, expiresAt: now() + expires_in * 1000, origin: apiScope };
-      try {
-        await storage.write(JSON.stringify(session));
-      } catch {
-        void api.logout(session.token).catch(() => undefined);
-        throw new SessionStorageError();
-      }
-      return { status: 'signedIn', user, session };
+      return startSession(await api.login(email, password));
     },
 
     async restore(): Promise<AccountSession> {

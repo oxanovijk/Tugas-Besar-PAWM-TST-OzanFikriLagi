@@ -21,7 +21,7 @@ export default function TabsLayout() {
         tabBarIcon: ({ focused }) => <Icon name="compass" tint={focused ? color.forest : color.muted} />,
       }} />
       <Tabs.Screen name="account" options={{
-        title: 'Akun',
+        title: 'Profil',
         tabBarIcon: ({ focused }) => <Icon name="user" tint={focused ? color.forest : color.muted} />,
       }} />
     </Tabs>

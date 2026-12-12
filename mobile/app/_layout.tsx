@@ -7,6 +7,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 
+import { AccountProvider } from '../src/AccountProvider';
 import { color, font, Loading } from '../src/ui';
 
 export default function RootLayout() {
@@ -22,13 +23,15 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <AccountProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="auth" />
         <Stack.Screen name="destination/[id]" />
         <Stack.Screen name="story/[id]" />
       </Stack>
-    </>
+    </AccountProvider>
   );
 }

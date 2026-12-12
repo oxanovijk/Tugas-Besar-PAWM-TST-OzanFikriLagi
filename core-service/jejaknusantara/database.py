@@ -56,7 +56,8 @@ def initialize(path: Path) -> None:
             CREATE TABLE IF NOT EXISTS auth_users (
                 id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL
+                password_hash TEXT NOT NULL,
+                username TEXT
             );
 
             CREATE TABLE IF NOT EXISTS auth_signing_key (
@@ -92,4 +93,12 @@ def initialize(path: Path) -> None:
                 destination_id TEXT NOT NULL REFERENCES destinations(id) ON DELETE CASCADE,
                 PRIMARY KEY (user_id, destination_id)
             );
+        """)
+        database.execute("BEGIN IMMEDIATE")
+        columns = database.execute("PRAGMA table_info(auth_users)").fetchall()
+        if not any(column["name"] == "username" for column in columns):
+            database.execute("ALTER TABLE auth_users ADD COLUMN username TEXT")
+        database.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS auth_users_by_username
+            ON auth_users (username COLLATE NOCASE) WHERE username IS NOT NULL
         """)

@@ -95,6 +95,10 @@ def create_app(database_path: Path | None = None) -> FastAPI:
             return JSONResponse(
                 status_code=422, content={"detail": "Data login tidak valid."}, headers=NO_STORE,
             )
+        if getattr(route, "path", None) == "/api/auth/register":
+            return JSONResponse(
+                status_code=422, content={"detail": "Data pendaftaran tidak valid."}, headers=NO_STORE,
+            )
         return await request_validation_exception_handler(request, error)
 
     app.include_router(create_auth_router(path))
