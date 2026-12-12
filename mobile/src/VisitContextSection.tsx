@@ -1,8 +1,7 @@
 import { useCallback, useState, type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from './ApiService';
-import { DetailSection } from './detailUi';
 import { Button, color, font, Icon, Loading, textStyle } from './ui';
 import { useResource } from './useResource';
 import {
@@ -11,6 +10,14 @@ import {
 } from './visitApi';
 
 type IconName = ComponentProps<typeof Icon>['name'];
+
+function ContextHeading({ children }: { children: string }) {
+  return (
+    <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 3 } })} style={styles.cardTitle}>
+      {children}
+    </Text>
+  );
+}
 
 const CROWD_BADGE: Record<CrowdLevel, { label: string; bg: string; fg: string; border: string }> = {
   low: { label: 'Sepi', bg: color.leaf, fg: color.forest, border: '#B9D1B3' },
@@ -45,7 +52,7 @@ function WeatherAndCrowdCard({ weather, crowdLevel, bestVisitTime }: {
     <View style={styles.card}>
       <View style={styles.cardHeaderRow}>
         <View style={styles.headerTextGroup}>
-          <Text accessibilityRole="header" style={textStyle.section}>Cuaca &amp; Keramaian</Text>
+          <ContextHeading>Cuaca dan keramaian</ContextHeading>
           {weather && (
             <Text style={textStyle.supporting}>
               {weather.source === 'openweathermap' ? 'OpenWeatherMap' : 'Estimasi cuaca lokal'}
@@ -109,7 +116,7 @@ function WarningBanner({ warnings }: { warnings?: string[] }) {
   );
 }
 
-function PartnerCard<T>({ id, section, title, source, initial, select, empty, render }: {
+function PartnerCard<T>({ id, section, title, source, initial, select, empty, wide, render }: {
   id: string;
   section: VisitSection;
   title: string;
@@ -117,6 +124,7 @@ function PartnerCard<T>({ id, section, title, source, initial, select, empty, re
   initial: VisitFeed<T>;
   select: (context: VisitContext) => VisitFeed<T> | undefined;
   empty: string;
+  wide: boolean;
   render: (item: T) => ReactNode;
 }) {
   const [hasRetried, setHasRetried] = useState(false);
@@ -133,8 +141,8 @@ function PartnerCard<T>({ id, section, title, source, initial, select, empty, re
   const canRetry = !loading && (!feed || feed.status === 'unavailable' || feed.status === 'stale');
 
   return (
-    <View style={styles.card}>
-      <Text accessibilityRole="header" style={textStyle.section}>{title}</Text>
+    <View style={[styles.card, wide && styles.wideFeedCard]}>
+      <ContextHeading>{title}</ContextHeading>
       <Text style={textStyle.supporting}>{source}</Text>
       {loading && <Loading message={'Memuat data ' + source + '…'} />}
       {feed?.status === 'empty' && <Text style={textStyle.body}>{empty}</Text>}
@@ -155,12 +163,13 @@ function PartnerCard<T>({ id, section, title, source, initial, select, empty, re
   );
 }
 
-export function VisitContextSection({ destinationId }: { destinationId: string }) {
+export function VisitContextSection({ destinationId, wide }: { destinationId: string; wide: boolean }) {
   const load = useCallback((signal: AbortSignal) => getVisitContext(destinationId, signal), [destinationId]);
   const { state, retry } = useResource(visitApiOrigin ? load : null);
 
   return (
-    <DetailSection title="Rencana Kunjungan">
+    <View style={styles.section}>
+      <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 2 } })} style={textStyle.section}>Kondisi kunjungan</Text>
       {!visitApiOrigin ? <Text style={textStyle.supporting}>Informasi mitra belum tersedia di build ini.</Text>
         : state.status === 'loading' ? <Loading message="Memuat informasi dari mitra…" />
         : state.status === 'error' ? (
@@ -182,66 +191,76 @@ export function VisitContextSection({ destinationId }: { destinationId: string }
               crowdLevel={state.data.crowd_level}
               bestVisitTime={state.data.best_visit_time}
             />
-            {state.data.hazards && (
-              <PartnerCard
-                id={destinationId}
-                section="hazards"
-                title="Kondisi jalan sekitar"
-                source="LintasSiaga"
-                initial={state.data.hazards}
-                select={(context) => context.hazards}
-                empty="Belum ada titik rawan yang tercatat di area ini."
-                render={(hazard) => (
-                  <View key={hazard.id} style={styles.row}>
-                    <Text style={textStyle.body}>{hazard.incident_type.replaceAll('_', ' ')}</Text>
-                    <Text style={textStyle.supporting}>{hazard.status} · Keparahan {hazard.severity}/5</Text>
-                    <Text style={textStyle.supporting}>
-                      {hazard.last_report_at
-                        ? 'Laporan terakhir · ' + new Date(hazard.last_report_at).toLocaleString('id-ID')
-                        : 'Waktu laporan terakhir belum tersedia.'}
-                    </Text>
-                  </View>
+            {(state.data.hazards || state.data.facilities) && (
+              <View style={[styles.feeds, wide && styles.wideFeeds]}>
+                {state.data.hazards && (
+                  <PartnerCard
+                    id={destinationId}
+                    section="hazards"
+                    title="Kondisi jalan sekitar"
+                    source="LintasSiaga"
+                    initial={state.data.hazards}
+                    select={(context) => context.hazards}
+                    empty="Belum ada titik rawan yang tercatat di area ini."
+                    wide={wide}
+                    render={(hazard) => (
+                      <View key={hazard.id} style={styles.row}>
+                        <Text style={textStyle.body}>{hazard.incident_type.replaceAll('_', ' ')}</Text>
+                        <Text style={textStyle.supporting}>{hazard.status} · Keparahan {hazard.severity}/5</Text>
+                        <Text style={textStyle.supporting}>
+                          {hazard.last_report_at
+                            ? 'Laporan terakhir · ' + new Date(hazard.last_report_at).toLocaleString('id-ID')
+                            : 'Waktu laporan terakhir belum tersedia.'}
+                        </Text>
+                      </View>
+                    )}
+                  />
                 )}
-              />
-            )}
-            {state.data.facilities && (
-              <PartnerCard
-                id={destinationId}
-                section="facilities"
-                title="Fasilitas kesehatan"
-                source="SetaraSehat"
-                initial={state.data.facilities}
-                select={(context) => context.facilities}
-                empty="Belum ada fasilitas kesehatan terdaftar di area ini."
-                render={(facility) => (
-                  <View key={facility.id} style={styles.row}>
-                    <Text style={textStyle.body}>{facility.name}</Text>
-                    <Text style={textStyle.supporting}>
-                      {facility.facility_type.toUpperCase()} · {facility.district} · {facility.distance_m} m garis lurus
-                    </Text>
-                    <Text style={textStyle.supporting}>Jam menurut mitra · {facility.operating_hours}</Text>
-                    <Text style={textStyle.supporting}>Kesiapan menurut mitra · {facility.readiness_status}</Text>
-                    <Text style={textStyle.supporting}>Layanan · {facility.services.join(', ')}</Text>
-                  </View>
+                {state.data.facilities && (
+                  <PartnerCard
+                    id={destinationId}
+                    section="facilities"
+                    title="Fasilitas kesehatan"
+                    source="SetaraSehat"
+                    initial={state.data.facilities}
+                    select={(context) => context.facilities}
+                    empty="Belum ada fasilitas kesehatan terdaftar di area ini."
+                    wide={wide}
+                    render={(facility) => (
+                      <View key={facility.id} style={styles.row}>
+                        <Text style={textStyle.body}>{facility.name}</Text>
+                        <Text style={textStyle.supporting}>
+                          {facility.facility_type.toUpperCase()} · {facility.district} · {facility.distance_m} m garis lurus
+                        </Text>
+                        <Text style={textStyle.supporting}>Jam menurut mitra · {facility.operating_hours}</Text>
+                        <Text style={textStyle.supporting}>Kesiapan menurut mitra · {facility.readiness_status}</Text>
+                        <Text style={textStyle.supporting}>Layanan · {facility.services.join(', ')}</Text>
+                      </View>
+                    )}
+                  />
                 )}
-              />
+              </View>
             )}
           </>
         )}
-    </DetailSection>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { paddingTop: 25, gap: 10 },
+  feeds: { gap: 12 },
+  wideFeeds: { flexDirection: 'row', alignItems: 'flex-start' },
+  wideFeedCard: { flex: 1, maxWidth: '50%', minWidth: 0 },
   card: {
-    marginTop: 10,
-    padding: 14,
+    padding: 16,
     gap: 6,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.surface,
   },
+  cardTitle: { color: color.ink, fontFamily: font.display, fontSize: 27 },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -285,7 +304,6 @@ const styles = StyleSheet.create({
   },
   tipText: { flex: 1 },
   warningBanner: {
-    marginTop: 10,
     padding: 12,
     gap: 6,
     borderRadius: 12,

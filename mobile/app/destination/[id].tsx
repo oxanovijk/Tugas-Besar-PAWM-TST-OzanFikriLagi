@@ -1,72 +1,126 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import type { DestinationDetail } from '../../src/ApiService';
 import { catalog } from '../../src/catalog';
-import { DetailIntro, DetailSection } from '../../src/detailUi';
 import { getDestinationPhoto } from '../../src/destinationPhotos';
-import { BackButton, color, Icon, LoadError, Loading, Page, StoryRow, textStyle } from '../../src/ui';
+import { showsItinerary } from '../../src/itineraries';
+import { ChoiceButton, ItinerarySection } from '../../src/ItinerarySection';
+import { BackButton, color, font, Icon, LoadError, Loading, Page, StoryRow, textStyle } from '../../src/ui';
 import { useResource } from '../../src/useResource';
 import { VisitContextSection } from '../../src/VisitContextSection';
 
-export default function DestinationScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+const sections = [
+  { key: 'ringkasan', label: 'Ringkasan' },
+  { key: 'itinerary', label: 'Itinerary' },
+  { key: 'kondisi', label: 'Kondisi' },
+] as const;
+
+function DestinationHero({ destination, wide }: { destination: DestinationDetail; wide: boolean }) {
+  const photo = getDestinationPhoto(destination.id);
+  const sideBySide = wide && !!photo;
+  return (
+    <View style={[styles.hero, sideBySide && styles.wideHero]}>
+      <View style={[styles.heroCopy, sideBySide && styles.wideHeroCopy]}>
+        <Text style={styles.meta}>{destination.category} · {destination.region}</Text>
+        <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 1 } })} style={[
+          textStyle.title, styles.title, sideBySide && styles.wideTitle,
+        ]}>{destination.name}</Text>
+      </View>
+      {photo && (
+        <View style={sideBySide && styles.wideFigure}>
+          <View style={[styles.photoFrame, sideBySide && styles.widePhotoFrame]}>
+            <Image source={photo.source} style={styles.photo} resizeMode="cover" accessibilityLabel={destination.name} />
+          </View>
+          <View style={styles.credits}>
+            {photo.url ? (
+              <Link href={photo.url} target="_blank" rel="noopener noreferrer" style={styles.creditLink}>
+                {'Foto: ' + photo.credit}
+              </Link>
+            ) : <Text style={styles.credit}>{photo.credit}</Text>}
+            {photo.licenseUrl && (
+              <Link href={photo.licenseUrl} target="_blank" rel="noopener noreferrer" style={styles.creditLink}>
+                {photo.license}
+              </Link>
+            )}
+            {photo.url && <Text style={styles.credit}>Foto diperkecil</Text>}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function DestinationOverview({ destination, wide }: { destination: DestinationDetail; wide: boolean }) {
   const router = useRouter();
+  return (
+    <View style={styles.overview}>
+      <View style={[styles.overviewGroups, wide && styles.wideOverviewGroups]}>
+        <View style={[styles.about, wide && styles.wideAbout]}>
+          <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 2 } })} style={textStyle.section}>Tentang destinasi</Text>
+          <Text style={textStyle.body}>{destination.description}</Text>
+        </View>
+        <View style={[styles.visit, wide && styles.wideVisit]}>
+          <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 2 } })} style={styles.visitHeading}>Informasi kunjungan</Text>
+          <Text style={textStyle.body}>{destination.visit_information}</Text>
+          <View style={styles.coordinates}>
+            <Icon name="map-pin" size={17} />
+            <View style={styles.coordinateCopy}>
+              <Text style={styles.coordinateLabel}>Koordinat</Text>
+              <Text style={textStyle.supporting}>
+                {destination.latitude.toFixed(4) + ', ' + destination.longitude.toFixed(4)}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View style={styles.stories}>
+        <Text accessibilityRole="header" {...Platform.select({ web: { 'aria-level': 2 } })} style={textStyle.section}>Cerita terkait</Text>
+        {destination.stories.length ? destination.stories.map((item) => (
+          <StoryRow key={item.id} item={item} onPress={() => router.push({
+            pathname: '/story/[id]', params: { id: item.id },
+          })} />
+        )) : <Text style={textStyle.supporting}>Belum ada cerita terkait.</Text>}
+      </View>
+    </View>
+  );
+}
+
+export default function DestinationScreen() {
+  const { id, lihat, durasi } = useLocalSearchParams<{ id: string; lihat?: string; durasi?: string }>();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
   const load = useCallback((signal: AbortSignal) => catalog.getDestination(id, signal), [id]);
   const { state, retry } = useResource(load);
-  const photo = state.status === 'ready' ? getDestinationPhoto(state.data.id) : undefined;
-  const photoUrl = photo?.url;
-  const licenseUrl = photo?.licenseUrl;
   const goBack = () => router.canGoBack() ? router.back() : router.replace('/');
+  const canShowItinerary = showsItinerary(id);
+  const active = lihat === 'kondisi' || (lihat === 'itinerary' && canShowItinerary) ? lihat : 'ringkasan';
 
   return (
-    <Page bottomSafe>
+    <Page bottomSafe wide={wide}>
       <BackButton onPress={goBack} />
       {state.status === 'loading' && <Loading />}
       {state.status === 'error' && <LoadError error={state.error} retry={retry} onBack={goBack} missingTitle="Destinasi tidak ditemukan" />}
       {state.status === 'ready' && (
         <>
-          <DetailIntro title={state.data.name} meta={state.data.category + ' · ' + state.data.region} />
-          {photo && (
-            <View style={styles.figure}>
-              <View style={styles.photoFrame}>
-                <Image source={photo.source} style={styles.photo} resizeMode="cover" accessibilityLabel={state.data.name} />
-              </View>
-              <View style={styles.credits}>
-                {photoUrl ? (
-                  <Text accessibilityRole="link" style={styles.creditLink} onPress={() => Linking.openURL(photoUrl)}>
-                    {'Foto: ' + photo.credit}
-                  </Text>
-                ) : <Text style={styles.credit}>{photo.credit}</Text>}
-                {licenseUrl && (
-                  <Text accessibilityRole="link" style={styles.creditLink} onPress={() => Linking.openURL(licenseUrl)}>
-                    {photo.license}
-                  </Text>
-                )}
-                {photoUrl && <Text style={styles.credit}>Foto diperkecil</Text>}
-              </View>
-            </View>
+          <DestinationHero destination={state.data} wide={wide} />
+          <View {...Platform.select({ web: { role: 'group', 'aria-label': 'Bagian destinasi' } })} style={styles.navigation}>
+            {sections.filter(({ key }) => key !== 'itinerary' || canShowItinerary).map(({ key, label }) => (
+              <ChoiceButton key={key} label={label} selected={active === key} onPress={() => router.setParams({ lihat: key })} variant="page" />
+            ))}
+          </View>
+          {active === 'ringkasan' && <DestinationOverview destination={state.data} wide={wide} />}
+          {active === 'itinerary' && (
+            <ItinerarySection
+              destinationId={state.data.id}
+              wide={wide}
+              overnight={durasi === '2-hari'}
+              onDurationChange={(overnight) => router.setParams({ durasi: overnight ? '2-hari' : '1-hari' })}
+            />
           )}
-          <DetailSection title="Tentang destinasi">
-            <Text style={textStyle.body}>{state.data.description}</Text>
-          </DetailSection>
-          <DetailSection title="Informasi kunjungan">
-            <Text style={textStyle.body}>{state.data.visit_information}</Text>
-            <View style={styles.coordinates}>
-              <Icon name="map-pin" size={16} />
-              <Text style={textStyle.supporting}>
-                {state.data.latitude.toFixed(4) + ', ' + state.data.longitude.toFixed(4)}
-              </Text>
-            </View>
-          </DetailSection>
-          <VisitContextSection key={state.data.id} destinationId={state.data.id} />
-          <DetailSection title="Cerita terkait">
-            {state.data.stories.length ? state.data.stories.map((item) => (
-              <StoryRow key={item.id} item={item} onPress={() => router.push({
-                pathname: '/story/[id]', params: { id: item.id },
-              })} />
-            )) : <Text style={textStyle.supporting}>Belum ada cerita terkait.</Text>}
-          </DetailSection>
+          {active === 'kondisi' && <VisitContextSection key={state.data.id} destinationId={state.data.id} wide={wide} />}
         </>
       )}
     </Page>
@@ -74,11 +128,31 @@ export default function DestinationScreen() {
 }
 
 const styles = StyleSheet.create({
-  figure: { marginTop: 16 },
-  photoFrame: { width: '100%', aspectRatio: 1.55, maxHeight: 360, borderRadius: 6, overflow: 'hidden', backgroundColor: color.leaf },
+  hero: { gap: 14, marginTop: 10 },
+  wideHero: { flexDirection: 'row', alignItems: 'center', gap: 32 },
+  heroCopy: { gap: 5 },
+  wideHeroCopy: { flex: 1, minWidth: 0 },
+  meta: { color: color.terracotta, fontFamily: font.bold, fontSize: 13, lineHeight: 20 },
+  title: { fontSize: 45, lineHeight: 47 },
+  wideTitle: { fontSize: 60, lineHeight: 61 },
+  wideFigure: { width: '55%' },
+  photoFrame: { width: '100%', aspectRatio: 1.8, maxHeight: 330, borderRadius: 8, overflow: 'hidden', backgroundColor: color.leaf },
+  widePhotoFrame: { aspectRatio: 1.98 },
   photo: { width: '100%', height: '100%' },
-  credits: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 4 },
-  credit: { ...textStyle.supporting, fontSize: 12, lineHeight: 21 },
-  creditLink: { ...textStyle.supporting, fontSize: 12, lineHeight: 30, textDecorationLine: 'underline' },
-  coordinates: { marginTop: 8, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  credits: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 3 },
+  credit: { ...textStyle.supporting, fontSize: 12, lineHeight: 24 },
+  creditLink: { ...textStyle.supporting, fontSize: 12, lineHeight: 24, textDecorationLine: 'underline' },
+  navigation: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 15, borderBottomWidth: 1, borderBottomColor: color.line },
+  overview: { paddingTop: 25, gap: 28 },
+  overviewGroups: { gap: 22 },
+  wideOverviewGroups: { flexDirection: 'row', alignItems: 'flex-start', gap: 30 },
+  about: { gap: 6, maxWidth: 650 },
+  wideAbout: { flex: 1, minWidth: 0 },
+  visit: { gap: 8, padding: 16, borderRadius: 8, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface },
+  wideVisit: { width: '40%' },
+  visitHeading: { color: color.ink, fontFamily: font.display, fontSize: 27 },
+  coordinates: { marginTop: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.line, flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  coordinateCopy: { flex: 1 },
+  coordinateLabel: { ...textStyle.label, fontSize: 14 },
+  stories: { gap: 4, paddingTop: 17, borderTopWidth: 1, borderTopColor: color.line },
 });

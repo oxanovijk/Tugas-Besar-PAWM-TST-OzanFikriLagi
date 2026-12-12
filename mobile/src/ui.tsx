@@ -70,7 +70,7 @@ export function Brand() {
 
 export function BackButton({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.back}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={onPress} style={styles.back}>
       <Icon name="arrow-left" size={19} />
       <Text style={styles.backText}>Kembali</Text>
     </Pressable>
