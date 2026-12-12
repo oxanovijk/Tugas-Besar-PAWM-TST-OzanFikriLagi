@@ -2,7 +2,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from .database import connect, default_database_path, initialize
+from .catalog_publication import publish_catalog
+from .database import default_database_path
 
 
 DESTINATIONS = (
@@ -130,37 +131,7 @@ STORIES = (
 
 
 def publish_cultural_catalog(path: Path) -> None:
-    initialize(path)
-    with connect(path) as database:
-        database.executemany("""
-            INSERT INTO destinations (
-                id, name, region, description, latitude, longitude, visit_information, category, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Budaya', 'published')
-            ON CONFLICT (id) DO NOTHING
-        """, DESTINATIONS)
-        for destination_id, *fields in DESTINATIONS:
-            row = database.execute("""
-                SELECT name, region, description, latitude, longitude, visit_information, category, status
-                FROM destinations WHERE id = ?
-            """, (destination_id,)).fetchone()
-            if row is None or tuple(row) != (*fields, "Budaya", "published"):
-                raise ValueError(f"ID destinasi sudah dipakai oleh entri berbeda: {destination_id}")
-
-        database.executemany("""
-            INSERT INTO cultural_stories (id, title, category, narrative, source, status)
-            VALUES (?, ?, ?, ?, ?, 'published')
-            ON CONFLICT (id) DO NOTHING
-        """, (story[:-1] for story in STORIES))
-        for story_id, title, category, narrative, source, destination_ids in STORIES:
-            row = database.execute("""
-                SELECT title, category, narrative, source, status FROM cultural_stories WHERE id = ?
-            """, (story_id,)).fetchone()
-            if row is None or tuple(row) != (title, category, narrative, source, "published"):
-                raise ValueError(f"ID cerita sudah dipakai oleh entri berbeda: {story_id}")
-            database.executemany("""
-                INSERT INTO destination_stories (destination_id, story_id) VALUES (?, ?)
-                ON CONFLICT (destination_id, story_id) DO NOTHING
-            """, ((destination_id, story_id) for destination_id in destination_ids))
+    publish_catalog(path, "Budaya", DESTINATIONS, STORIES)
 
 
 def main() -> None:

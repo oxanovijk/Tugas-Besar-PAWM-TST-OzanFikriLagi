@@ -18,7 +18,7 @@ export default function StoryScreen() {
     <Page bottomSafe>
       <BackButton onPress={goBack} />
       {state.status === 'loading' && <Loading />}
-      {state.status === 'error' && <LoadError error={state.error} retry={retry} onBack={goBack} missingTitle="Cerita budaya tidak ditemukan" />}
+      {state.status === 'error' && <LoadError error={state.error} retry={retry} onBack={goBack} missingTitle="Cerita tidak ditemukan" />}
       {state.status === 'ready' && (
         <>
           <DetailIntro title={state.data.title} meta={state.data.category} story />

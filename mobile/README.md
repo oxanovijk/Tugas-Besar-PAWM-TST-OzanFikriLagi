@@ -25,6 +25,7 @@ Untuk mencoba API lokal, jalankan stack dari akar repo, isi katalog demo, dan bu
 docker compose up -d --build --wait
 docker compose exec -T core-service python -m jejaknusantara.seed_demo
 docker compose exec -T core-service python -m jejaknusantara.publish_cultural_catalog
+docker compose exec -T core-service python -m jejaknusantara.publish_nature_catalog
 docker compose exec core-service python -m jejaknusantara.create_user
 ```
 
@@ -67,4 +68,4 @@ npx eas-cli@latest build --platform android --profile preview
 
 Profil `preview` menghasilkan APK yang bisa dipasang langsung. Setelah build, simpan sebagai `Aplikasi_Release.apk` dan periksa ikon, splash, login, katalog, dan kedua kartu Rencana Kunjungan pada HP Android lewat hostname HTTPS kelompok.
 
-Foto destinasi nyata berasal dari Wikimedia Commons. Kredit dan lisensi bisa dibuka dari halaman detail destinasi, dan catatan sumber tersedia di [registri foto](src/destinationPhotos.ts). Lembah Ranu dan Padepokan Sora memakai ilustrasi buatan ImageGen berlabel destinasi fiktif.
+Foto destinasi nyata berasal dari Wikimedia Commons. Kredit dan lisensi bisa dibuka dari halaman detail destinasi, dan catatan sumber tersedia di [registri foto](src/destinationPhotos.ts). Sungai Oyo di Bejiharjo memakai penanda lokasi sampai foto segmen tersebut tersedia dengan lisensi yang bisa dipakai. Lembah Ranu dan Padepokan Sora memakai ilustrasi buatan ImageGen berlabel destinasi fiktif.

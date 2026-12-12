@@ -60,7 +60,7 @@ export default function DestinationScreen() {
             </View>
           </DetailSection>
           <VisitContextSection key={state.data.id} destinationId={state.data.id} />
-          <DetailSection title="Cerita budaya">
+          <DetailSection title="Cerita terkait">
             {state.data.stories.length ? state.data.stories.map((item) => (
               <StoryRow key={item.id} item={item} onPress={() => router.push({
                 pathname: '/story/[id]', params: { id: item.id },

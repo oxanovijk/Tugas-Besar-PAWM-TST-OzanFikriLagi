@@ -73,15 +73,16 @@ curl -fsS http://127.0.0.1:8080/api/health
 docker compose exec core-service python -m jejaknusantara.create_user
 ```
 
-### Menerbitkan katalog budaya
+### Menerbitkan katalog destinasi
 
 Setelah core terbaru berjalan, jalankan perintah ini dari checkout yang mengelola SQLite. Di produksi, ambil snapshot terlebih dahulu dan pakai argumen Compose yang sama dengan kontainer core aktif.
 
 ```bash
 docker compose exec -T core-service python -m jejaknusantara.publish_cultural_catalog
+docker compose exec -T core-service python -m jejaknusantara.publish_nature_catalog
 ```
 
-Perintah ini memasukkan delapan destinasi dan lima cerita terbit, termasuk pasangan Gedung Merdeka dan Hotel Savoy Homann. Menjalankan ulang perintah tidak membuat duplikat atau menimpa isi entri. Jika ID sudah dipakai oleh entri dengan isi berbeda, publikasi dibatalkan dalam satu transaksi. Perintah `seed_demo` disediakan untuk data uji fiktif di lingkungan pengembangan.
+Katalog budaya berisi delapan destinasi dan lima cerita. Katalog alam berisi sepuluh destinasi dan empat cerita yang menautkan Rancabali, Bandung Utara, Dieng, serta Gunungkidul. Menjalankan ulang perintah tidak membuat duplikat atau menimpa isi entri. Jika ID sudah dipakai oleh entri dengan isi berbeda, publikasi untuk katalog itu dibatalkan dalam satu transaksi. Perintah `seed_demo` disediakan untuk data uji fiktif di lingkungan pengembangan.
 
 Koordinat candi di Kabupaten Magelang mengikuti [peta UNESCO](https://whc.unesco.org/en/list/592/maps). Koordinat Prambanan, Sewu, dan Kalasan mengikuti [Badan Informasi Geospasial](https://sinar.big.go.id/Pencarian/Detail/3899), [Registri Cagar Budaya](https://budaya.data.kemdikbud.go.id/cagarbudaya/objek/KB000346), dan [Jogja Cagar Budaya](https://jogjacagar.jogjaprov.go.id/detail/676/candi-kalasan). Koordinat Gedung Merdeka dan Hotel Savoy Homann mengikuti [Registri Cagar Budaya](https://budaya.data.kemdikbud.go.id/cagarbudaya/objek/KB000250) dan [Badan Informasi Geospasial](https://sinar.big.go.id/Pencarian/Detail/47624).
 
@@ -105,7 +106,7 @@ curl -fsS "http://$(docker compose port gateway 80)/api/health"
 
 Untuk tunnel yang dikelola `systemd`, cek dengan `systemctl is-active cloudflared`. Untuk tunnel Compose, jalankan `docker compose --profile tunnel up -d tunnel`. Jika STB pernah menjalankan kontainer `visit-context`, hentikan kontainer lama setelah rute ke host integrasi lolos uji. Pertahankan volume `catalog-data`.
 
-Siapkan revisi layanan integrasi di host terpisah dan uji rute `gedung-merdeka` dari STB. Setelah rute siap, jalankan perintah pada bagian [Menerbitkan katalog budaya](#menerbitkan-katalog-budaya).
+Siapkan revisi layanan integrasi di host terpisah dan uji rute `gedung-merdeka` dari STB. Setelah rute siap, jalankan perintah pada bagian [Menerbitkan katalog destinasi](#menerbitkan-katalog-destinasi).
 
 Deploy aplikasi mobile yang sudah menerima JWT bersama pembaruan backend. Sesi opaque yang sudah diterbitkan tetap berlaku sampai kedaluwarsa. Build mobile sebelum pembaruan JWT perlu diperbarui agar bisa membaca format login baru.
 

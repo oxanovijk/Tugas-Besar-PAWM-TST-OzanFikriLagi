@@ -135,8 +135,11 @@ class ApiTest(TestCase):
         )
 
     def publish_cultural_catalog(self):
+        return self.run_publication("publish_cultural_catalog")
+
+    def run_publication(self, module):
         return subprocess.run(
-            [sys.executable, "-X", "utf8", "-m", "jejaknusantara.publish_cultural_catalog"],
+            [sys.executable, "-X", "utf8", "-m", f"jejaknusantara.{module}"],
             env={**os.environ, "JEJAK_DATABASE": str(self.database)},
             capture_output=True,
             encoding="utf-8",
@@ -189,6 +192,31 @@ class ApiTest(TestCase):
         self.assertCountEqual([item["id"] for item in partner.json()], ["gedung-merdeka", "hotel-savoy-homann"])
         temples = self.client.get("/api/destinations", params={"q": "sumbu"}).json()
         self.assertCountEqual([item["id"] for item in temples], ["candi-borobudur", "candi-mendut", "candi-pawon"])
+
+    def test_nature_publication_expands_both_the_filtered_and_combined_catalog(self):
+        for module in ("publish_cultural_catalog", "publish_nature_catalog", "publish_nature_catalog"):
+            result = self.run_publication(module)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        nature = self.client.get("/api/destinations", params={"category": "Alam"}).json()
+        culture = self.client.get("/api/destinations", params={"category": "Budaya"}).json()
+        all_destinations = self.client.get("/api/destinations").json()
+        self.assertCountEqual(
+            [item["id"] for item in nature],
+            [
+                "lembah-ranu", "kawah-putih", "ranca-upas", "situ-patenggang", "tahura-djuanda",
+                "tebing-keraton", "telaga-warna-pengilon", "kawah-sikidang", "goa-pindul",
+                "sungai-oyo-bejiharjo", "air-terjun-sri-gethuk",
+            ],
+        )
+        self.assertEqual(len(culture), 9)
+        self.assertCountEqual([item["id"] for item in all_destinations], [item["id"] for item in nature + culture])
+        self.assertEqual(self.client.get("/api/destinations/situs-temu").status_code, 404)
+
+        linked = self.client.get("/api/destinations", params={"category": "Alam", "q": "di kaki gunung patuha"})
+        self.assertCountEqual([item["id"] for item in linked.json()], ["kawah-putih", "ranca-upas", "situ-patenggang"])
+        detail = self.client.get("/api/destinations/kawah-putih").json()
+        self.assertEqual([story["id"] for story in detail["stories"]], ["di-kaki-gunung-patuha"])
 
     def test_publication_rolls_back_for_an_existing_story_with_different_content(self):
         with connect(self.database) as database:
