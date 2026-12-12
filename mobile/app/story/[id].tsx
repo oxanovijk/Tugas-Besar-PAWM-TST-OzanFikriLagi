@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { catalog } from '../../src/catalog';
 import { DetailIntro, DetailSection } from '../../src/detailUi';
@@ -21,13 +21,19 @@ export default function StoryScreen() {
       {state.status === 'error' && <LoadError error={state.error} retry={retry} onBack={goBack} missingTitle="Cerita budaya tidak ditemukan" />}
       {state.status === 'ready' && (
         <>
-          <DetailIntro title={state.data.title} meta={state.data.category} variant="story" icon="book-open" />
+          <DetailIntro title={state.data.title} meta={state.data.category} story />
           <DetailSection title="Kisah">
             <Text style={textStyle.body}>{state.data.narrative}</Text>
           </DetailSection>
           <View style={styles.source}>
             <Text style={textStyle.label}>Sumber cerita</Text>
-            <Text style={textStyle.supporting}>{state.data.source}</Text>
+            {state.data.source.split('\n').map((line, index) => (
+              /^https:\/\//.test(line)
+                ? <Text key={index} accessibilityRole="link" style={styles.sourceLink} onPress={() => Linking.openURL(line)}>
+                    {line}
+                  </Text>
+                : <Text key={index} style={textStyle.supporting}>{line}</Text>
+            ))}
           </View>
           <DetailSection title="Destinasi terkait">
             {state.data.destinations.length ? state.data.destinations.map((item) => (
@@ -43,5 +49,6 @@ export default function StoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  source: { marginTop: 16, padding: 14, gap: 4, borderRadius: 12, backgroundColor: color.paleGold },
+  source: { marginTop: 20, paddingVertical: 12, gap: 2, borderTopWidth: 1, borderColor: color.line },
+  sourceLink: { ...textStyle.supporting, minHeight: 36, color: color.forest, textDecorationLine: 'underline' },
 });

@@ -1,13 +1,14 @@
 import { Feather } from '@expo/vector-icons';
 import type { ComponentProps, PropsWithChildren } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, type Destination, type Story } from './ApiService';
+import { getDestinationPhoto } from './destinationPhotos';
 
 export const color = {
-  paper: '#F7F3E8',
-  surface: '#FFFCF4',
+  paper: '#F8F5ED',
+  surface: '#FFFCF6',
   ink: '#172F27',
   forest: '#1A4437',
   leaf: '#DCE8D8',
@@ -16,6 +17,7 @@ export const color = {
   gold: '#F7C877',
   paleGold: '#F5E3BA',
   brown: '#745025',
+  terracotta: '#91462F',
   error: '#982D27',
 };
 
@@ -36,7 +38,10 @@ export function Icon({ name, size = 21, tint = color.forest }: {
   return <Feather name={name} size={size} color={tint} />;
 }
 
-export function Page({ children, bottomSafe = false }: PropsWithChildren<{ bottomSafe?: boolean }>) {
+export function Page({ children, bottomSafe = false, wide = false }: PropsWithChildren<{
+  bottomSafe?: boolean;
+  wide?: boolean;
+}>) {
   const edges = bottomSafe
     ? ['top', 'left', 'right', 'bottom'] as const
     : ['top', 'left', 'right'] as const;
@@ -48,7 +53,7 @@ export function Page({ children, bottomSafe = false }: PropsWithChildren<{ botto
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.page}>{children}</View>
+        <View style={[styles.page, wide && styles.widePage]}>{children}</View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -57,7 +62,7 @@ export function Page({ children, bottomSafe = false }: PropsWithChildren<{ botto
 export function Brand() {
   return (
     <View style={styles.brand}>
-      <View style={styles.brandMark}><Icon name="compass" size={22} tint={color.gold} /></View>
+      <Icon name="compass" size={23} />
       <Text style={styles.brandName}>JejakNusantara</Text>
     </View>
   );
@@ -151,7 +156,7 @@ export function LoadError({ error, retry, onBack, missingTitle }: {
 }
 
 export function DestinationRow({ item, onPress }: { item: Destination; onPress: () => void }) {
-  const isNature = item.category.toLowerCase() === 'alam';
+  const photo = getDestinationPhoto(item.id);
   return (
     <Pressable
       accessibilityRole="button"
@@ -159,14 +164,16 @@ export function DestinationRow({ item, onPress }: { item: Destination; onPress: 
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <View style={[styles.rowIcon, isNature ? styles.nature : styles.culture]}>
-        <Icon name={isNature ? 'map' : 'flag'} tint={isNature ? color.forest : color.brown} />
+      <View style={styles.thumbnail}>
+        {photo
+          ? <Image source={photo.source} accessible={false} style={styles.thumbnailImage} resizeMode="cover" />
+          : <Icon name="map-pin" size={20} tint={color.muted} />}
       </View>
       <View style={styles.rowContent}>
         <Text style={styles.rowMeta}>{item.category + ' · ' + item.region}</Text>
         <Text style={styles.rowTitle}>{item.name}</Text>
       </View>
-      <Icon name="arrow-up-right" size={19} />
+      <Icon name="chevron-right" size={20} />
     </Pressable>
   );
 }
@@ -179,7 +186,7 @@ export function StoryRow({ item, onPress }: { item: Story; onPress: () => void }
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <View style={[styles.rowIcon, styles.culture]}><Icon name="book-open" tint={color.brown} /></View>
+      <View style={styles.storyIcon}><Icon name="book-open" tint={color.terracotta} /></View>
       <View style={styles.rowContent}>
         <Text style={styles.rowMeta}>{item.category}</Text>
         <Text style={styles.rowTitle}>{item.title}</Text>
@@ -200,10 +207,10 @@ export const textStyle = StyleSheet.create({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.paper },
   scroll: { flexGrow: 1 },
-  page: { width: '100%', maxWidth: 672, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28 },
-  brand: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandMark: { width: 37, height: 37, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: color.forest },
-  brandName: { color: color.ink, fontFamily: font.bold, fontSize: 19, letterSpacing: -0.4 },
+  page: { width: '100%', maxWidth: 728, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 32 },
+  widePage: { maxWidth: 1060 },
+  brand: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  brandName: { color: color.ink, fontFamily: font.display, fontSize: 26, letterSpacing: -0.45 },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingRight: 12 },
   backText: { color: color.forest, fontFamily: font.medium, fontSize: 15 },
   button: { minHeight: 48, borderRadius: 12, backgroundColor: color.forest, paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
@@ -217,11 +224,11 @@ const styles = StyleSheet.create({
   feedbackTitle: { color: color.ink, fontFamily: font.bold, fontSize: 17, textAlign: 'center' },
   feedbackText: { color: color.muted, fontFamily: font.body, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   row: { borderTopColor: color.line, borderTopWidth: 1, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 73 },
-  rowPressed: { backgroundColor: color.leaf },
-  rowIcon: { width: 50, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  nature: { backgroundColor: color.leaf },
-  culture: { backgroundColor: color.paleGold },
+  rowPressed: { opacity: 0.72 },
+  thumbnail: { width: 82, height: 58, borderRadius: 6, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: color.leaf },
+  thumbnailImage: { width: '100%', height: '100%' },
+  storyIcon: { width: 36, height: 48, alignItems: 'center', justifyContent: 'center' },
   rowContent: { flex: 1 },
   rowMeta: { color: color.muted, fontFamily: font.medium, fontSize: 12 },
-  rowTitle: { color: color.ink, fontFamily: font.bold, fontSize: 17, marginTop: 2 },
+  rowTitle: { color: color.ink, fontFamily: font.display, fontSize: 25, marginTop: 2 },
 });

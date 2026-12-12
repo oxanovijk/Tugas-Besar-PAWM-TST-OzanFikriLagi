@@ -1,20 +1,17 @@
-import type { ComponentProps, PropsWithChildren } from 'react';
+import type { PropsWithChildren } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, font, Icon, textStyle } from './ui';
+import { color, font, textStyle } from './ui';
 
-export function DetailIntro({ title, meta, icon, variant }: {
+export function DetailIntro({ title, meta, story = false }: {
   title: string;
   meta: string;
-  icon: ComponentProps<typeof Icon>['name'];
-  variant: 'place' | 'story';
+  story?: boolean;
 }) {
-  const story = variant === 'story';
   return (
     <View style={[styles.intro, story && styles.story]}>
-      <Icon name={icon} size={28} tint={story ? color.brown : color.gold} />
-      <Text style={[styles.meta, story && styles.storyMeta]}>{meta}</Text>
-      <Text accessibilityRole="header" style={[textStyle.title, styles.title, story && styles.storyTitle]}>{title}</Text>
+      <Text style={styles.meta}>{meta}</Text>
+      <Text accessibilityRole="header" style={textStyle.title}>{title}</Text>
     </View>
   );
 }
@@ -29,12 +26,9 @@ export function DetailSection({ title, children }: PropsWithChildren<{ title: st
 }
 
 const styles = StyleSheet.create({
-  intro: { marginTop: 10, padding: 22, gap: 9, borderRadius: 16, backgroundColor: color.forest },
-  story: { backgroundColor: color.paleGold },
-  meta: { color: color.leaf, fontFamily: font.medium, fontSize: 14 },
-  storyMeta: { color: color.brown },
-  title: { color: color.surface },
-  storyTitle: { color: color.ink },
-  section: { marginTop: 22 },
+  intro: { marginTop: 12, gap: 3 },
+  story: { paddingBottom: 19, borderBottomWidth: 1, borderBottomColor: color.line },
+  meta: { color: color.terracotta, fontFamily: font.bold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
+  section: { marginTop: 25 },
   sectionTitle: { marginBottom: 6 },
 });

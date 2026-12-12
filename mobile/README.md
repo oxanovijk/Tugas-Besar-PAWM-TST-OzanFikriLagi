@@ -67,4 +67,4 @@ npx eas-cli@latest build --platform android --profile preview
 
 Profil `preview` menghasilkan APK yang bisa dipasang langsung. Setelah build, simpan sebagai `Aplikasi_Release.apk` dan periksa ikon, splash, login, katalog, dan kedua kartu Rencana Kunjungan pada HP Android lewat hostname HTTPS kelompok.
 
-Data demo fiktif disediakan oleh backend. Foto ilustrasi lanskap Jawa dibuat dengan ImageGen dan dipakai sebagai pembuka katalog.
+Foto destinasi nyata berasal dari Wikimedia Commons. Kredit dan lisensi bisa dibuka dari halaman detail destinasi, dan catatan sumber tersedia di [registri foto](src/destinationPhotos.ts). Lembah Ranu dan Padepokan Sora memakai ilustrasi buatan ImageGen berlabel destinasi fiktif.

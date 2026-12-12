@@ -36,6 +36,7 @@ export default function AccountScreen() {
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [focused, setFocused] = useState<'email' | 'password' | null>(null);
   const actionInProgress = useRef(false);
   const errors = attempted ? validateLogin(email, password) : {};
 
@@ -103,7 +104,8 @@ export default function AccountScreen() {
     return (
       <Page>
         <Brand />
-        <View style={styles.heading}>
+        <View style={styles.sheet}>
+          <Text accessibilityRole="header" style={textStyle.title}>Akun</Text>
           {session.status === 'checking' ? <Loading message="Memeriksa sesi…" /> : (
             <Feedback
               title="Sesi belum bisa diperiksa"
@@ -124,24 +126,24 @@ export default function AccountScreen() {
     return (
       <Page>
         <Brand />
-        <View style={styles.heading}>
+        <View style={styles.sheet}>
           <Text accessibilityRole="header" style={textStyle.title}>Akun saya</Text>
-        </View>
-        <View style={styles.profile}>
-          <View style={styles.profileIcon}><Icon name="user" size={24} /></View>
-          <View style={styles.profileText}>
-            <Text style={textStyle.supporting}>Email</Text>
-            <Text style={textStyle.label}>{session.user.email}</Text>
+          <View style={styles.profile}>
+            <Text style={styles.profileLabel}>Email</Text>
+            <Text selectable style={styles.profileEmail}>{session.user.email}</Text>
           </View>
+          {!!notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy, disabled: busy }}
+            disabled={busy}
+            onPress={() => { void run('logout', () => accountSession.signOut(session.session)); }}
+            style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}
+          >
+            <Text style={styles.signOutText}>{busy ? 'Sedang keluar…' : 'Keluar'}</Text>
+            <Icon name="log-out" size={17} tint={color.error} />
+          </Pressable>
         </View>
-        <Button
-          icon="log-out"
-          pending={busy}
-          onPress={() => { void run('logout', () => accountSession.signOut(session.session)); }}
-        >
-          {busy ? 'Sedang keluar…' : 'Keluar'}
-        </Button>
-        {!!notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
       </Page>
     );
   }
@@ -151,84 +153,104 @@ export default function AccountScreen() {
   return (
     <Page>
       <Brand />
-      <View style={styles.heading}>
-        <Text accessibilityRole="header" style={textStyle.title}>Masuk</Text>
-        <Text style={textStyle.supporting}>Gunakan akun JejakNusantara Anda.</Text>
-      </View>
-
-      <View style={styles.form}>
-        <View style={styles.field}>
-          <Text style={textStyle.label}>Email</Text>
-          <TextInput
-            accessibilityLabel="Email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            keyboardType="email-address"
-            placeholder="nama@contoh.com"
-            placeholderTextColor={color.muted}
-            selectionColor={color.forest}
-            editable={!busy}
-            value={email}
-            onChangeText={(value) => { setEmail(value); setNotice(''); }}
-            style={[styles.input, errors.email && styles.invalid]}
-          />
-          {errors.email && <Text accessibilityLiveRegion="polite" style={styles.error}>{errors.email}</Text>}
-        </View>
-
-        <View style={styles.field}>
-          <Text style={textStyle.label}>Kata sandi</Text>
-          <View style={[styles.passwordBox, errors.password && styles.invalid]}>
+      <View style={styles.sheet}>
+        <Text accessibilityRole="header" style={textStyle.title}>Masuk ke akun</Text>
+        <View style={styles.form}>
+          <View style={styles.field}>
+            <Text style={textStyle.label}>Email</Text>
             <TextInput
-              accessibilityLabel="Kata sandi"
+              accessibilityLabel="Email"
               autoCapitalize="none"
-              autoComplete="current-password"
               autoCorrect={false}
-              secureTextEntry={!visible}
-              placeholder="Masukkan kata sandi"
+              autoComplete="email"
+              keyboardType="email-address"
+              placeholder="nama@contoh.com"
               placeholderTextColor={color.muted}
               selectionColor={color.forest}
               editable={!busy}
-              value={password}
-              onChangeText={(value) => { setPassword(value); setNotice(''); }}
-              onSubmitEditing={submit}
-              returnKeyType="go"
-              style={styles.passwordInput}
+              value={email}
+              onChangeText={(value) => { setEmail(value); setNotice(''); }}
+              onFocus={() => setFocused('email')}
+              onBlur={() => setFocused(null)}
+              style={[styles.input, focused === 'email' && styles.focused, errors.email && styles.invalid]}
             />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-              disabled={busy}
-              onPress={() => setVisible(!visible)}
-              style={styles.passwordToggle}
-            >
-              <Icon name={visible ? 'eye-off' : 'eye'} size={19} />
-            </Pressable>
+            {errors.email && <Text accessibilityLiveRegion="polite" style={styles.error}>{errors.email}</Text>}
           </View>
-          {errors.password && <Text accessibilityLiveRegion="polite" style={styles.error}>{errors.password}</Text>}
-        </View>
 
-        <Button icon="arrow-right" onPress={submit} pending={busy}>
-          {busy ? 'Sedang masuk…' : 'Masuk'}
-        </Button>
-        {!!message && <Text accessibilityRole="alert" style={styles.notice}>{message}</Text>}
+          <View style={styles.field}>
+            <Text style={textStyle.label}>Kata sandi</Text>
+            <View style={[styles.passwordBox, focused === 'password' && styles.focused, errors.password && styles.invalid]}>
+              <TextInput
+                accessibilityLabel="Kata sandi"
+                autoCapitalize="none"
+                autoComplete="current-password"
+                autoCorrect={false}
+                secureTextEntry={!visible}
+                placeholder="Masukkan kata sandi"
+                placeholderTextColor={color.muted}
+                selectionColor={color.forest}
+                editable={!busy}
+                value={password}
+                onChangeText={(value) => { setPassword(value); setNotice(''); }}
+                onFocus={() => setFocused('password')}
+                onBlur={() => setFocused(null)}
+                onSubmitEditing={submit}
+                returnKeyType="go"
+                style={styles.passwordInput}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                disabled={busy}
+                onPress={() => setVisible(!visible)}
+                style={({ pressed }) => [styles.passwordToggle, pressed && styles.pressed]}
+              >
+                <Icon name={visible ? 'eye-off' : 'eye'} size={19} />
+              </Pressable>
+            </View>
+            {errors.password && <Text accessibilityLiveRegion="polite" style={styles.error}>{errors.password}</Text>}
+          </View>
+
+          {!!message && <Text accessibilityRole="alert" style={styles.notice}>{message}</Text>}
+          <Button icon="arrow-right" onPress={submit} pending={busy}>
+            {busy ? 'Sedang masuk…' : 'Masuk'}
+          </Button>
+        </View>
       </View>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { marginTop: 23, gap: 4 },
-  form: { gap: 17, marginTop: 25 },
-  field: { gap: 7 },
-  input: { borderRadius: 12, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface, minHeight: 50, paddingHorizontal: 13, color: color.ink, fontFamily: font.body, fontSize: 16 },
-  passwordBox: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: color.line, backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center' },
-  passwordInput: { color: color.ink, fontFamily: font.body, fontSize: 16, paddingHorizontal: 13, minHeight: 48, flex: 1 },
-  passwordToggle: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  sheet: { width: '100%', maxWidth: 412, alignSelf: 'center', marginTop: 42, paddingBottom: 28 },
+  form: { gap: 20, marginTop: 24, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 23 },
+  field: { gap: 8 },
+  input: {
+    minHeight: 54, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 7, borderWidth: 1,
+    borderColor: color.line, backgroundColor: color.surface, color: color.ink,
+    fontFamily: font.body, fontSize: 16,
+  },
+  passwordBox: {
+    minHeight: 54, borderRadius: 7, borderWidth: 1, borderColor: color.line,
+    backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center',
+  },
+  passwordInput: {
+    color: color.ink, fontFamily: font.body, fontSize: 16, paddingHorizontal: 14,
+    minHeight: 52, minWidth: 0, flex: 1,
+  },
+  passwordToggle: { width: 52, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  focused: { borderColor: color.forest },
   invalid: { borderColor: color.error },
-  error: { color: color.error, fontFamily: font.medium, fontSize: 13 },
-  notice: { color: color.brown, fontFamily: font.medium, lineHeight: 20, fontSize: 14, backgroundColor: color.paleGold, padding: 12, borderRadius: 10, marginTop: 2 },
-  profile: { marginVertical: 22, padding: 16, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.leaf },
-  profileIcon: { padding: 8 },
-  profileText: { flex: 1, gap: 3 },
+  error: { color: color.error, fontFamily: font.medium, fontSize: 13, lineHeight: 19 },
+  notice: { color: color.error, fontFamily: font.medium, lineHeight: 21, fontSize: 14 },
+  profile: {
+    marginTop: 24, marginBottom: 12, paddingVertical: 20, gap: 5,
+    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+  },
+  profileLabel: { color: color.muted, fontFamily: font.body, fontSize: 13, lineHeight: 19 },
+  profileEmail: { color: color.ink, fontFamily: font.medium, fontSize: 17, lineHeight: 25 },
+  signOut: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  signOutText: { color: color.error, fontFamily: font.bold, fontSize: 15, lineHeight: 21 },
+  pressed: { opacity: 0.68 },
 });

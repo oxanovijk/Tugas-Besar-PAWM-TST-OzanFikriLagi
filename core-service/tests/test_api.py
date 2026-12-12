@@ -158,6 +158,16 @@ class ApiTest(TestCase):
                 "gedung-merdeka", "hotel-savoy-homann",
             ],
         )
+        filtered_ids = []
+        for category, expected_count in (("Alam", 1), ("Budaya", 9)):
+            with self.subTest(category=category):
+                response = self.client.get("/api/destinations", params={"category": category})
+                self.assertEqual(response.status_code, 200)
+                items = response.json()
+                self.assertEqual(len(items), expected_count)
+                self.assertTrue(all(item["category"] == category for item in items))
+                filtered_ids.extend(item["id"] for item in items)
+        self.assertCountEqual(filtered_ids, [item["id"] for item in catalog])
         self.assertEqual(self.client.get("/api/destinations/lembah-ranu").json(), original)
         self.assertEqual(self.client.get("/api/destinations/situs-temu").status_code, 404)
 
